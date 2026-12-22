@@ -176,6 +176,60 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
         )}
       </div>
 
+      {/* Missed Forced Mates Summary */}
+      {((sw.missed_mates?.length ?? 0) > 0 || (sb.missed_mates?.length ?? 0) > 0) && (
+        <div className="bg-[#382321] border border-[#fa412d]/45 rounded-xl p-3 space-y-2">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#ff9d92] flex items-center justify-between">
+            <span>{t(lang, 'missedMatesTitle')}</span>
+            <span className="font-mono text-white bg-[#ca3431] px-1.5 py-0.5 rounded text-[10px]">
+              {(sw.missed_mates?.length ?? 0) + (sb.missed_mates?.length ?? 0)}
+            </span>
+          </div>
+          {([
+            { label: metadata.white, items: sw.missed_mates ?? [] },
+            { label: metadata.black, items: sb.missed_mates ?? [] },
+          ] as const)
+            .filter((g) => g.items.length > 0)
+            .map((group) => (
+              <div key={group.label} className="space-y-1">
+                <div className="text-[11px] text-[#f0d8d5] font-semibold">
+                  {group.label}:{' '}
+                  <span className="text-[#ff9d92]">
+                    {lang === 'tr'
+                      ? `${group.items.length} kaçan zorunlu mat`
+                      : `${group.items.length} missed forced mate`}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {group.items.map((mm) => (
+                    <button
+                      key={mm.ply}
+                      onClick={() => onJumpToPly(mm.ply)}
+                      className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-[#241918] hover:bg-[#492a27] border border-[#fa412d]/35 text-[11px] font-mono transition"
+                      title={
+                        mm.best_move_san
+                          ? `${t(lang, 'bestMoveWas')}: ${mm.pv_best_san.join(' ')}`
+                          : undefined
+                      }
+                    >
+                      <span className="bg-[#ca3431] text-white font-extrabold text-[9px] px-1 py-0.5 rounded">
+                        M#{mm.mate_in}
+                      </span>
+                      <span className="text-[#f5ecea]">
+                        {mm.move_number}
+                        {mm.side === 'black' ? '...' : '.'} {mm.played_san}
+                      </span>
+                      {mm.best_move_san && (
+                        <span className="text-[#81b64c]">→ {mm.best_move_san}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+        </div>
+      )}
+
       {/* Classification Breakdown Table (Chess.com style) */}
       <div className="bg-[#2b2925] border border-[#3a3731] rounded-xl overflow-hidden">
         <div className="divide-y divide-[#34322d]">

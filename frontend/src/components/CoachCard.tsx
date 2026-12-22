@@ -80,6 +80,19 @@ export const CoachCard: React.FC<CoachCardProps> = ({
               <span className="text-xs font-bold" style={{ color: st.color }}>
                 {st.label[lang]}
               </span>
+              {(() => {
+                const mm = move.tactics.find(
+                  (fact) => fact.tag === 'missed_mate' && fact.value_diff
+                );
+                if (!mm) return null;
+                return (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#ca3431] text-white">
+                    {lang === 'tr'
+                      ? `M#${mm.value_diff} Kaçırıldı`
+                      : `Missed M#${mm.value_diff}`}
+                  </span>
+                );
+              })()}
             </div>
             <div className="text-[11px] font-mono text-[#a29e95] flex items-center gap-2">
               <span>

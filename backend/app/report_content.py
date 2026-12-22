@@ -85,6 +85,14 @@ def compute_phase_stats(moves: list[MoveAnalysis], side: Side) -> list[PhaseStat
 
 def select_player_key_moves(review: GameReview, side: Side, max_moves: int = 8) -> list[MoveAnalysis]:
     player_moves = [m for m in review.moves if m.side == side]
+    missed_mate_plies = {
+        mm.ply
+        for mm in (
+            review.summary_white.missed_mates
+            if side == "white"
+            else review.summary_black.missed_mates
+        )
+    }
     priority = {
         "brilliant": 0,
         "blunder": 1,
@@ -93,8 +101,16 @@ def select_player_key_moves(review: GameReview, side: Side, max_moves: int = 8) 
         "mistake": 4,
         "inaccuracy": 5,
     }
-    candidates = [m for m in player_moves if m.classification in priority]
-    candidates.sort(key=lambda m: (priority[m.classification], -m.win_pct_loss, m.ply))
+    candidates = [
+        m for m in player_moves if m.classification in priority or m.ply in missed_mate_plies
+    ]
+    candidates.sort(
+        key=lambda m: (
+            -1 if m.ply in missed_mate_plies else priority.get(m.classification, 6),
+            -m.win_pct_loss,
+            m.ply,
+        )
+    )
     selected = candidates[:max_moves]
     # If very clean game with few notable moves, add top 2 best moves so the report still has diagrams
     if len(selected) < 2:
@@ -128,10 +144,18 @@ def build_rule_report(
     phase_names_en = {"opening": "Opening", "middlegame": "Middlegame", "endgame": "Endgame"}
 
     if lang == "tr":
+        mm_list = summary.missed_mates
+        mm_summary_tr = (
+            f" Ayrıca oyun boyunca {len(mm_list)} kez zorunlu mat şansını kaçırdın "
+            f"({', '.join(f'M#{x.mate_in}' for x in mm_list[:4])})."
+            if mm_list
+            else ""
+        )
         headline = f"{player_name} — Kişisel Maç Analiz ve Gelişim Raporu"
         exec_sum = (
             f"Bu maçta %{summary.accuracy:.1f} doğruluk ve yaklaşık ~{summary.estimated_elo} performans Elo ile oynadın. "
-            f"Toplamda {brilliants} parlak/harika hamle, {inaccuracies} küçük hata, {mistakes} basit hata/kaçırılan fırsat ve {blunders} kritik hata kaydedildi. "
+            f"Toplamda {brilliants} parlak/harika hamle, {inaccuracies} küçük hata, {mistakes} basit hata/kaçırılan fırsat ve {blunders} kritik hata kaydedildi."
+            f"{mm_summary_tr} "
             f"Maçın en belirleyici kırılma anlarını aşağıda tahta diyagramları ve motor devam yollarıyla inceleyebilirsin."
         )
         strengths = [
@@ -180,10 +204,18 @@ def build_rule_report(
             f"Oynanan açılış ({review.metadata.opening_name or 'standart açılış'}) hakkında 5–10 dakikalık hızlı teori tekrarı yap.",
         ]
     else:
+        mm_list = summary.missed_mates
+        mm_summary_en = (
+            f" You also missed {len(mm_list)} forced checkmate sequence(s) "
+            f"({', '.join(f'M#{x.mate_in}' for x in mm_list[:4])})."
+            if mm_list
+            else ""
+        )
         headline = f"{player_name} — Personalized Game Review & Coaching Report"
         exec_sum = (
             f"You achieved {summary.accuracy:.1f}% accuracy with an estimated ~{summary.estimated_elo} performance rating in this game. "
-            f"You recorded {brilliants} brilliant/great moves, {inaccuracies} inaccuracies, {mistakes} mistakes/misses, and {blunders} blunders. "
+            f"You recorded {brilliants} brilliant/great moves, {inaccuracies} inaccuracies, {mistakes} mistakes/misses, and {blunders} blunders."
+            f"{mm_summary_en} "
             f"Below are your highest-impact turning points with visual board diagrams and verified engine continuations."
         )
         strengths = [
@@ -281,6 +313,7 @@ def generate_player_report_content(
             "avg_cp_loss": summary.avg_cp_loss,
             "estimated_elo": summary.estimated_elo,
             "counts": summary.counts,
+            "missed_mates": [mm.model_dump() for mm in summary.missed_mates],
             "phases": [p.model_dump() for p in phases],
         },
         "opening": f"{review.metadata.opening_eco or ''} {review.metadata.opening_name or ''}".strip(),

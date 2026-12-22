@@ -68,11 +68,22 @@ export interface MoveAnalysis {
   clock?: string | null;
 }
 
+export interface MissedMateItem {
+  ply: number;
+  move_number: number;
+  side: Side;
+  played_san: string;
+  mate_in: number;
+  best_move_san?: string | null;
+  pv_best_san: string[];
+}
+
 export interface SideSummary {
   accuracy: number;
   avg_cp_loss: number;
   estimated_elo: number;
   counts: Record<Classification, number>;
+  missed_mates?: MissedMateItem[];
 }
 
 export interface GameMetadata {

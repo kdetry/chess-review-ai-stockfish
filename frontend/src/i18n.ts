@@ -177,6 +177,8 @@ export const UI_TEXT: Record<Lang, Record<string, string>> = {
     pdfReportTitle: 'Kişisel Koç PDF Raporu',
     pdfForSuffix: 'için öneri / kritik raporu hazırla',
     pdfGenerating: 'Resimli PDF hazırlanıyor...',
+    missedMatesTitle: 'Kaçırılan Mat Fırsatları',
+    missedMateBadge: 'Mat Kaçırıldı',
   },
   en: {
     appTitle: 'Chess Review Studio',
@@ -249,6 +251,8 @@ export const UI_TEXT: Record<Lang, Record<string, string>> = {
     pdfReportTitle: 'Personal Coach PDF Report',
     pdfForSuffix: '— generate critique & coaching PDF',
     pdfGenerating: 'Generating illustrated PDF...',
+    missedMatesTitle: 'Missed Checkmates',
+    missedMateBadge: 'Missed Mate',
   },
 };
 

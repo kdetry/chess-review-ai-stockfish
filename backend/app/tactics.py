@@ -183,7 +183,7 @@ def detect_tactics(
         facts.append(TacticFact(tag="checkmate"))
         return facts
 
-    if classification in ("blunder", "mistake", "miss"):
+    if classification in ("inaccuracy", "blunder", "mistake", "miss"):
         if ma is not None and ma < 0 and (mb is None or mb >= 0):
             facts.append(TacticFact(tag="allows_mate", value_diff=abs(ma)))
         elif mb is not None and mb > 0 and (ma is None or ma <= 0):

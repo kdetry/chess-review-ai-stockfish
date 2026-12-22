@@ -85,11 +85,22 @@ class MoveAnalysis(BaseModel):
     clock: Optional[str] = None
 
 
+class MissedMateItem(BaseModel):
+    ply: int
+    move_number: int
+    side: Side
+    played_san: str
+    mate_in: int
+    best_move_san: Optional[str] = None
+    pv_best_san: list[str] = Field(default_factory=list)
+
+
 class SideSummary(BaseModel):
     accuracy: float
     avg_cp_loss: float
     estimated_elo: int
     counts: dict[Classification, int]
+    missed_mates: list[MissedMateItem] = Field(default_factory=list)
 
 
 class GameMetadata(BaseModel):

@@ -115,6 +115,29 @@ def render_report_html(
             f"</tr>"
         )
 
+    missed_mates = summary.missed_mates or []
+    missed_mates_section = ""
+    if missed_mates:
+        items_html = "".join(
+            f'<span class="mm-chip">'
+            f'<strong>{mm.move_number}{"..." if mm.side == "black" else "."} {_esc(mm.played_san)}</strong> '
+            f'<span class="mm-tag">M#{mm.mate_in}</span>'
+            f'{f" → {_esc(mm.best_move_san)}" if mm.best_move_san else ""}'
+            f'</span>'
+            for mm in missed_mates
+        )
+        title = (
+            f"Kaçırılan Zorunlu Mat Fırsatları ({len(missed_mates)})"
+            if is_tr
+            else f"Missed Forced Checkmates ({len(missed_mates)})"
+        )
+        missed_mates_section = (
+            f'<div class="mm-banner">'
+            f'<div class="mm-title">⚠ {_esc(title)}</div>'
+            f'<div class="mm-list">{items_html}</div>'
+            f'</div>'
+        )
+
     eval_svg = render_eval_graph_svg(review, side, width=680, height=118)
 
     # Key moment cards with vector SVG boards
@@ -149,6 +172,12 @@ def render_report_html(
                 f"</div>"
             )
 
+        missed_mate_fact = next((t for t in m.tactics if t.tag == "missed_mate" and t.value_diff), None)
+        mm_card_badge = (
+            f'<span class="drop-pill">{"M#" + str(missed_mate_fact.value_diff) + " Kaçırıldı" if is_tr else "Missed M#" + str(missed_mate_fact.value_diff)}</span>'
+            if missed_mate_fact
+            else ""
+        )
         move_cards_html += f"""
         <div class="moment-card" style="border-left: 5px solid {meta['bg']};">
           <div class="board-col">{board_svg}</div>
@@ -159,6 +188,7 @@ def render_report_html(
                 <div class="moment-move">
                   {m.move_number}{'...' if m.side == 'black' else '.'} {_esc(m.san)}
                   <span class="moment-cls" style="color:{meta['color']}">{_esc(labels[m.classification])}</span>
+                  {mm_card_badge}
                 </div>
                 <div class="moment-eval">
                   <span class="mono">{eval_txt}</span> {win_drop_badge}
@@ -483,6 +513,37 @@ def render_report_html(
       align-items: center;
     }}
     .lg-dot {{ display: inline-block; width: 10px; height: 4px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }}
+    .mm-banner {{
+      background: #fdf0ee;
+      border: 1px solid #f0bfb8;
+      border-left: 4px solid #ca3431;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      break-inside: avoid;
+    }}
+    .mm-title {{ font-size: 10.5px; font-weight: 800; color: #9b1f1c; margin-bottom: 5px; }}
+    .mm-list {{ display: flex; flex-wrap: wrap; gap: 6px; }}
+    .mm-chip {{
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #ffffff;
+      border: 1px solid #e8c3bd;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 9.8px;
+      color: #2b2625;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }}
+    .mm-tag {{
+      background: #ca3431;
+      color: #fff;
+      font-weight: 800;
+      padding: 0 4px;
+      border-radius: 4px;
+      font-size: 9px;
+    }}
   </style>
 </head>
 <body>
@@ -529,6 +590,7 @@ def render_report_html(
   <div class="section">
     <h2 class="section-title">{'Hamle Dağılımı' if is_tr else 'Move Breakdown'}</h2>
     <div class="cls-grid">{cls_chips_html}</div>
+    {missed_mates_section}
   </div>
 
   <div class="section">

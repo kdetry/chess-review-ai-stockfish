@@ -23,6 +23,7 @@ from .models import (
     EngineLine,
     GameMetadata,
     GameReview,
+    MissedMateItem,
     MoveAnalysis,
 )
 from .openings import OpeningBook
@@ -285,6 +286,8 @@ def analyze_game(
     b_cps: list[float] = []
     w_classes = []
     b_classes = []
+    w_missed_mates: list[MissedMateItem] = []
+    b_missed_mates: list[MissedMateItem] = []
 
     prev_move_was_mistake = False
 
@@ -387,8 +390,18 @@ def analyze_game(
             tactics=tactics,
         )
 
-        is_key = classification in ("brilliant", "great", "miss", "blunder") or (
-            classification == "mistake" and win_loss >= 14.0
+        missed_mate_now = (
+            not is_book
+            and not board_after.is_checkmate()
+            and mate_before_mover is not None
+            and mate_before_mover > 0
+            and (mate_after_mover is None or mate_after_mover <= 0)
+        )
+
+        is_key = (
+            missed_mate_now
+            or classification in ("brilliant", "great", "miss", "blunder")
+            or (classification == "mistake" and win_loss >= 14.0)
         )
 
         mv_obj = MoveAnalysis(
@@ -438,11 +451,35 @@ def analyze_game(
             if classification != "book":
                 w_accs.append(acc)
                 w_cps.append(cp_loss)
+            if missed_mate_now and mate_before_mover is not None:
+                w_missed_mates.append(
+                    MissedMateItem(
+                        ply=ply,
+                        move_number=move_number,
+                        side=side,
+                        played_san=san,
+                        mate_in=mate_before_mover,
+                        best_move_san=best_san,
+                        pv_best_san=best_line.san_moves[:5],
+                    )
+                )
         else:
             b_classes.append(classification)
             if classification != "book":
                 b_accs.append(acc)
                 b_cps.append(cp_loss)
+            if missed_mate_now and mate_before_mover is not None:
+                b_missed_mates.append(
+                    MissedMateItem(
+                        ply=ply,
+                        move_number=move_number,
+                        side=side,
+                        played_san=san,
+                        mate_in=mate_before_mover,
+                        best_move_san=best_san,
+                        pv_best_san=best_line.san_moves[:5],
+                    )
+                )
 
         prev_move_was_mistake = classification in ("mistake", "blunder")
 
@@ -450,7 +487,9 @@ def analyze_game(
     black_elo = _parse_int_header(headers.get("BlackElo", ""))
 
     summary_white = summarize_side(w_accs, w_cps, w_classes, opponent_elo=black_elo)
+    summary_white.missed_mates = w_missed_mates
     summary_black = summarize_side(b_accs, b_cps, b_classes, opponent_elo=white_elo)
+    summary_black.missed_mates = b_missed_mates
 
     opening_eco = headers.get("ECO") or (last_opening[0] if last_opening else None)
     opening_name = last_opening[1] if last_opening else headers.get("Opening") or None
