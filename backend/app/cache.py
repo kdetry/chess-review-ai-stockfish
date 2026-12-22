@@ -43,6 +43,17 @@ class ReviewCache:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS reports (
+                    cache_key TEXT PRIMARY KEY,
+                    pdf_bytes BLOB NOT NULL,
+                    filename TEXT NOT NULL,
+                    html TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
             conn.commit()
 
     def get(self, game_id: str) -> Optional[GameReview]:
@@ -109,3 +120,26 @@ class ReviewCache:
             }
             for r in rows
         ]
+
+    def get_report(self, cache_key: str) -> Optional[tuple[bytes, str, str]]:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT pdf_bytes, filename, html FROM reports WHERE cache_key = ?",
+                (cache_key,),
+            ).fetchone()
+        if not row:
+            return None
+        return bytes(row[0]), str(row[1]), str(row[2])
+
+    def put_report(
+        self, cache_key: str, pdf_bytes: bytes, filename: str, html: str, created_at: str
+    ) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO reports (cache_key, pdf_bytes, filename, html, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (cache_key, pdf_bytes, filename, html, created_at),
+            )
+            conn.commit()

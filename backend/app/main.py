@@ -4,15 +4,17 @@ import asyncio
 import json
 import queue
 import threading
+import re
+from datetime import datetime, timezone
 from typing import AsyncGenerator
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import HTMLResponse, Response, StreamingResponse
 
 from .cache import ReviewCache, compute_game_id
 from .chesscom import fetch_recent_games
-from .config import get_settings
+from .config import get_settings, normalize_lang
 from .engine import analyze_game
 from .gemini_coach import explain_single_move_with_gemini
 from .models import (
@@ -22,8 +24,11 @@ from .models import (
     CoachExplainResponse,
     ConfigResponse,
     GameReview,
+    PlayerReportRequest,
 )
 from .openings import OpeningBook
+from .report_content import generate_player_report_content
+from .report_pdf import render_html_to_pdf, render_report_html
 
 settings = get_settings()
 cache = ReviewCache(settings.cache_db_path)
@@ -230,3 +235,86 @@ async def coach_explain(req: CoachExplainRequest) -> CoachExplainResponse:
         model=None,
         error=err,
     )
+
+
+def _safe_filename(name: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_-]+", "_", name.strip()).strip("_")
+    return cleaned[:40] or "player"
+
+
+@app.post("/api/report/pdf")
+async def generate_report_pdf(req: PlayerReportRequest) -> Response:
+    s = get_settings()
+    review = cache.get(req.game_id)
+    if not review:
+        raise HTTPException(status_code=404, detail="Review not found.")
+
+    lang = normalize_lang(req.lang or s.default_lang)
+    player_name = review.metadata.white if req.side == "white" else review.metadata.black
+    cache_key = f"{review.game_id}:{req.side}:{lang}"
+    filename = f"chess-report-{_safe_filename(player_name)}-{req.side}-{lang}.pdf"
+
+    if not req.force_refresh:
+        cached = cache.get_report(cache_key)
+        if cached:
+            pdf_bytes, cached_name, _ = cached
+            return Response(
+                content=pdf_bytes,
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{cached_name}"',
+                    "X-Report-Cache": "HIT",
+                },
+            )
+
+    try:
+        report_ai, phases, selected_moves, source_label = await asyncio.to_thread(
+            generate_player_report_content,
+            settings=s,
+            review=review,
+            side=req.side,
+            lang=lang,  # type: ignore[arg-type]
+        )
+        html_doc = render_report_html(
+            review=review,
+            side=req.side,
+            lang=lang,  # type: ignore[arg-type]
+            report=report_ai,
+            phases=phases,
+            selected_moves=selected_moves,
+            coach_source_label=source_label,
+        )
+        pdf_bytes = await asyncio.to_thread(render_html_to_pdf, html_doc)
+        cache.put_report(
+            cache_key,
+            pdf_bytes,
+            filename,
+            html_doc,
+            datetime.now(timezone.utc).isoformat(),
+        )
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "X-Report-Cache": "MISS",
+                "X-Coach-Source": source_label,
+            },
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"PDF report failed: {exc}") from exc
+
+
+@app.get("/api/report/html", response_class=HTMLResponse)
+def get_report_html_preview(
+    game_id: str,
+    side: str = Query(..., pattern="^(white|black)$"),
+    lang: str = Query(default="tr", pattern="^(tr|en)$"),
+) -> HTMLResponse:
+    cache_key = f"{game_id}:{side}:{lang}"
+    cached = cache.get_report(cache_key)
+    if not cached:
+        raise HTTPException(status_code=404, detail="Report not generated yet.")
+    return HTMLResponse(content=cached[2])

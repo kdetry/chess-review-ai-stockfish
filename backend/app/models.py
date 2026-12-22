@@ -144,6 +144,13 @@ class CoachExplainRequest(BaseModel):
     question: Optional[str] = None
 
 
+class PlayerReportRequest(BaseModel):
+    game_id: str
+    side: Side
+    lang: Optional[Lang] = None
+    force_refresh: bool = False
+
+
 class CoachExplainResponse(BaseModel):
     ply: int
     explanation: LocalizedText

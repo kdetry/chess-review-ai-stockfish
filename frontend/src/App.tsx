@@ -12,6 +12,7 @@ import {
 import {
   analyzeGameStream,
   askCoachExplain,
+  downloadPlayerReportPdf,
   fetchConfig,
   fetchHistory,
   fetchReviewById,
@@ -83,6 +84,8 @@ export default function App() {
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [askingGemini, setAskingGemini] = useState(false);
   const [coachError, setCoachError] = useState<string | null>(null);
+  const [reportLoadingSide, setReportLoadingSide] = useState<Side | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
@@ -345,6 +348,26 @@ export default function App() {
     }
   };
 
+  const handleDownloadReport = async (side: Side) => {
+    if (!review) return;
+    setReportLoadingSide(side);
+    setReportError(null);
+    try {
+      const playerName =
+        side === 'white' ? review.metadata.white : review.metadata.black;
+      await downloadPlayerReportPdf({
+        gameId: review.game_id,
+        side,
+        lang,
+        playerName,
+      });
+    } catch (err) {
+      setReportError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setReportLoadingSide(null);
+    }
+  };
+
   const jumpPrevKey = () => {
     if (!review || !review.key_moment_plies.length) return;
     const prev = [...review.key_moment_plies].reverse().find((p) => p < currentPly);
@@ -553,6 +576,9 @@ export default function App() {
                   if (currentPly >= review.moves.length) setCurrentPly(0);
                   setIsPlaying(true);
                 }}
+                onDownloadReport={handleDownloadReport}
+                reportLoadingSide={reportLoadingSide}
+                reportError={reportError}
               />
             ) : (
               <MoveList

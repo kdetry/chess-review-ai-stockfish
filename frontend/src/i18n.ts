@@ -174,6 +174,9 @@ export const UI_TEXT: Record<Lang, Record<string, string>> = {
     white: 'Beyaz',
     black: 'Siyah',
     engine: 'Motor',
+    pdfReportTitle: 'Kişisel Koç PDF Raporu',
+    pdfForSuffix: 'için öneri / kritik raporu hazırla',
+    pdfGenerating: 'Resimli PDF hazırlanıyor...',
   },
   en: {
     appTitle: 'Chess Review Studio',
@@ -243,6 +246,9 @@ export const UI_TEXT: Record<Lang, Record<string, string>> = {
     white: 'White',
     black: 'Black',
     engine: 'Engine',
+    pdfReportTitle: 'Personal Coach PDF Report',
+    pdfForSuffix: '— generate critique & coaching PDF',
+    pdfGenerating: 'Generating illustrated PDF...',
   },
 };
 

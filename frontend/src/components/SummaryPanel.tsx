@@ -1,6 +1,6 @@
 import React from 'react';
-import { Sparkles, Play, ArrowRight } from 'lucide-react';
-import { Classification, GameReview, Lang } from '../types';
+import { Sparkles, Play, ArrowRight, FileDown, Loader2 } from 'lucide-react';
+import { Classification, GameReview, Lang, Side } from '../types';
 import {
   CLASSIFICATION_ORDER,
   CLASSIFICATION_STYLES,
@@ -12,6 +12,9 @@ interface SummaryPanelProps {
   lang: Lang;
   onJumpToPly: (ply: number) => void;
   onStartWatching: () => void;
+  onDownloadReport: (side: Side) => void;
+  reportLoadingSide: Side | null;
+  reportError?: string | null;
 }
 
 export const SummaryPanel: React.FC<SummaryPanelProps> = ({
@@ -19,6 +22,9 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
   lang,
   onJumpToPly,
   onStartWatching,
+  onDownloadReport,
+  reportLoadingSide,
+  reportError,
 }) => {
   const { summary_white: sw, summary_black: sb, metadata } = review;
 
@@ -114,6 +120,61 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
           </div>
         </div>
       )}
+
+      {/* Personalized Player PDF Report Buttons */}
+      <div className="bg-[#2b2925] border border-[#3a3731] rounded-xl p-3 space-y-2">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-[#26c2a3] flex items-center gap-1.5">
+          <FileDown className="w-3.5 h-3.5" />
+          {t(lang, 'pdfReportTitle')}
+        </div>
+        {(['white', 'black'] as Side[]).map((side) => {
+          const name = side === 'white' ? metadata.white : metadata.black;
+          const isLoading = reportLoadingSide === side;
+          const isOtherLoading = reportLoadingSide !== null && !isLoading;
+          return (
+            <button
+              key={side}
+              disabled={isLoading || isOtherLoading}
+              onClick={() => onDownloadReport(side)}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#21201d] hover:bg-[#32302b] border border-[#3f3c36] hover:border-[#26c2a3]/60 disabled:opacity-55 text-left transition"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className={`w-3 h-3 rounded-sm shrink-0 border ${
+                    side === 'white'
+                      ? 'bg-[#f0ede6] border-[#c2bfb6]'
+                      : 'bg-[#181715] border-[#524f47]'
+                  }`}
+                />
+                <span className="text-xs text-[#e8e6e1] truncate">
+                  {isLoading ? (
+                    <span className="text-[#26c2a3] font-medium">
+                      {t(lang, 'pdfGenerating')}
+                    </span>
+                  ) : (
+                    <>
+                      <strong className="text-white">{name}</strong>{' '}
+                      <span className="text-[#a8a49b]">
+                        {t(lang, 'pdfForSuffix')}
+                      </span>
+                    </>
+                  )}
+                </span>
+              </div>
+              {isLoading ? (
+                <Loader2 className="w-4 h-4 text-[#26c2a3] animate-spin shrink-0" />
+              ) : (
+                <FileDown className="w-4 h-4 text-[#26c2a3] shrink-0" />
+              )}
+            </button>
+          );
+        })}
+        {reportError && (
+          <div className="text-[11px] text-[#ff9d92] bg-[#422a27]/70 rounded-lg px-2.5 py-1.5">
+            {reportError}
+          </div>
+        )}
+      </div>
 
       {/* Classification Breakdown Table (Chess.com style) */}
       <div className="bg-[#2b2925] border border-[#3a3731] rounded-xl overflow-hidden">

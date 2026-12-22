@@ -134,3 +134,38 @@ export async function askCoachExplain(params: {
   }
   return res.json();
 }
+
+export async function downloadPlayerReportPdf(params: {
+  gameId: string;
+  side: 'white' | 'black';
+  lang: Lang;
+  playerName: string;
+}): Promise<void> {
+  const res = await fetch('/api/report/pdf', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      game_id: params.gameId,
+      side: params.side,
+      lang: params.lang,
+    }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail || `PDF generation failed (${res.status})`);
+  }
+  const blob = await res.blob();
+  const disp = res.headers.get('Content-Disposition') || '';
+  const match = disp.match(/filename="([^"]+)"/);
+  const safeName = params.playerName.replace(/[^a-zA-Z0-9_-]+/g, '_');
+  const filename = match?.[1] || `chess-report-${safeName}-${params.side}-${params.lang}.pdf`;
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
