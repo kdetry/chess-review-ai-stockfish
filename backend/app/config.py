@@ -82,7 +82,7 @@ def get_settings() -> Settings:
         default_lang=default_lang,
         supported_langs=("tr", "en"),
         stockfish_path=detect_stockfish(),
-        default_depth=max(8, min(22, int(os.getenv("DEFAULT_DEPTH", "15")))),
+        default_depth=max(8, min(22, int(os.getenv("DEFAULT_DEPTH", "12")))),
         stockfish_threads=max(1, min(8, int(os.getenv("STOCKFISH_THREADS", "2")))),
         stockfish_hash_mb=max(32, min(1024, int(os.getenv("STOCKFISH_HASH_MB", "128")))),
         gemini_api_key=api_key,

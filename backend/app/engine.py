@@ -59,24 +59,38 @@ def _pv_to_san(board: chess.Board, pv_moves: list[chess.Move], limit: int = 6) -
     return sans
 
 
+def _per_move_time_cap(depth: int) -> float:
+    if depth <= 10:
+        return 0.15
+    if depth <= 12:
+        return 0.28
+    if depth <= 15:
+        return 0.65
+    return 1.35
+
+
 def _analyze_position(
     engine: chess.engine.SimpleEngine,
     board: chess.Board,
     depth: int,
     multipv: int = 2,
+    time_cap: Optional[float] = None,
 ) -> list[EngineLine]:
     if board.is_game_over():
         if board.is_checkmate():
-            mate_val = -0 if board.turn == chess.WHITE else 0
-            # Side to move is checkmated
             win_w = 0.0 if board.turn == chess.WHITE else 100.0
             mate_w = -1 if board.turn == chess.WHITE else 1
             return [EngineLine(eval_cp=None, mate=mate_w, win_pct_white=win_w)]
         return [EngineLine(eval_cp=0, mate=None, win_pct_white=50.0)]
 
+    limit = (
+        chess.engine.Limit(depth=depth, time=time_cap)
+        if time_cap is not None
+        else chess.engine.Limit(depth=depth, time=_per_move_time_cap(depth))
+    )
     info_list = engine.analyse(
         board,
-        chess.engine.Limit(depth=depth),
+        limit,
         multipv=multipv,
     )
     if not isinstance(info_list, list):
@@ -228,8 +242,20 @@ def analyze_game(
             pass
 
         for idx, b in enumerate(boards):
-            # Mate / game over handled instantly
-            lines = _analyze_position(engine, b, eff_depth, multipv=2)
+            # Known opening/starting positions only need a light quick eval so analysis feels snappy
+            is_opening_pos = idx == 0 or (
+                idx < len(book_hits) and book_hits[idx] is not None
+            )
+            if is_opening_pos:
+                lines = _analyze_position(
+                    engine,
+                    b,
+                    min(eff_depth, 10),
+                    multipv=2,
+                    time_cap=0.10,
+                )
+            else:
+                lines = _analyze_position(engine, b, eff_depth, multipv=2)
             position_lines.append(lines)
             if on_progress:
                 pct = int(5 + ((idx + 1) / (total_plies + 1)) * 75)

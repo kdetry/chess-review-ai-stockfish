@@ -106,8 +106,8 @@ DEFAULT_LANG=en
 # Optional: override Stockfish binary path (auto-detected if on PATH or Homebrew)
 STOCKFISH_PATH=
 
-# Default Stockfish depth (8-22)
-DEFAULT_DEPTH=15
+# Default Stockfish depth (8-22). 12 = Fast (with per-move time caps to prevent stalls)
+DEFAULT_DEPTH=12
 STOCKFISH_THREADS=2
 STOCKFISH_HASH_MB=128
 

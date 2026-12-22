@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   Search,
   Upload,
@@ -60,8 +60,15 @@ export const InputPanel: React.FC<InputPanelProps> = ({
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   const [pgn, setPgn] = useState('');
-  const [depth, setDepth] = useState<number>(config?.default_depth ?? 15);
+  const [depth, setDepth] = useState<number>(config?.default_depth ?? 12);
   const [useGemini, setUseGemini] = useState<boolean>(config?.gemini_enabled ?? true);
+
+  useEffect(() => {
+    if (config) {
+      setDepth(config.default_depth);
+      setUseGemini(config.gemini_enabled);
+    }
+  }, [config]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 

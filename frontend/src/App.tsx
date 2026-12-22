@@ -105,7 +105,7 @@ export default function App() {
           default_lang: 'tr',
           supported_langs: ['tr', 'en'],
           stockfish_available: false,
-          default_depth: 15,
+          default_depth: 12,
           gemini_enabled: false,
           gemini_model: 'gemini-4-hydrogen',
           gemini_thinking_level: 'low',
