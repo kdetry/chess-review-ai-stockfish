@@ -75,8 +75,8 @@ def get_settings() -> Settings:
         os.getenv("GEMINI_API_KEY", "").strip()
         or os.getenv("GOOGLE_API_KEY", "").strip()
     )
-    raw_level = os.getenv("GEMINI_THINKING_LEVEL", "medium").strip().lower()
-    thinking_level = raw_level if raw_level in _VALID_THINKING_LEVELS else "medium"
+    raw_level = os.getenv("GEMINI_THINKING_LEVEL", "low").strip().lower()
+    thinking_level = raw_level if raw_level in _VALID_THINKING_LEVELS else "low"
     return Settings(
         default_lang=default_lang,
         supported_langs=("tr", "en"),

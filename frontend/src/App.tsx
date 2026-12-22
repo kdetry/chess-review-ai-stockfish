@@ -105,7 +105,7 @@ export default function App() {
           default_depth: 15,
           gemini_enabled: false,
           gemini_model: 'gemini-4-hydrogen',
-          gemini_thinking_level: 'medium',
+          gemini_thinking_level: 'low',
         });
       });
   }, []);
