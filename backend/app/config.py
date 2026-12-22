@@ -53,12 +53,16 @@ class Settings:
     stockfish_hash_mb: int
     gemini_api_key: str
     gemini_model: str
+    gemini_thinking_level: str
     cors_origins: list[str]
     cache_db_path: Path
 
     @property
     def gemini_enabled(self) -> bool:
         return bool(self.gemini_api_key)
+
+
+_VALID_THINKING_LEVELS = {"minimal", "low", "medium", "high", "xhigh"}
 
 
 def get_settings() -> Settings:
@@ -71,6 +75,8 @@ def get_settings() -> Settings:
         os.getenv("GEMINI_API_KEY", "").strip()
         or os.getenv("GOOGLE_API_KEY", "").strip()
     )
+    raw_level = os.getenv("GEMINI_THINKING_LEVEL", "medium").strip().lower()
+    thinking_level = raw_level if raw_level in _VALID_THINKING_LEVELS else "medium"
     return Settings(
         default_lang=default_lang,
         supported_langs=("tr", "en"),
@@ -79,8 +85,9 @@ def get_settings() -> Settings:
         stockfish_threads=max(1, min(8, int(os.getenv("STOCKFISH_THREADS", "2")))),
         stockfish_hash_mb=max(32, min(1024, int(os.getenv("STOCKFISH_HASH_MB", "128")))),
         gemini_api_key=api_key,
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
-        or "gemini-3.5-flash-lite",
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").strip()
+        or "gemini-4-hydrogen",
+        gemini_thinking_level=thinking_level,
         cors_origins=cors_origins,
         cache_db_path=DATA_DIR / "cache.sqlite3",
     )

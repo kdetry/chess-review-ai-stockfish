@@ -104,7 +104,8 @@ export default function App() {
           stockfish_available: false,
           default_depth: 15,
           gemini_enabled: false,
-          gemini_model: 'gemini-3.5-flash-lite',
+          gemini_model: 'gemini-4-hydrogen',
+          gemini_thinking_level: 'medium',
         });
       });
   }, []);

@@ -160,6 +160,7 @@ class ConfigResponse(BaseModel):
     default_depth: int
     gemini_enabled: bool
     gemini_model: str
+    gemini_thinking_level: str
 
 
 class ChessComGameSummary(BaseModel):

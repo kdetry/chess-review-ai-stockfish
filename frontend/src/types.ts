@@ -118,6 +118,7 @@ export interface ConfigResponse {
   default_depth: number;
   gemini_enabled: boolean;
   gemini_model: string;
+  gemini_thinking_level: string;
 }
 
 export interface ChessComGameSummary {

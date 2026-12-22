@@ -56,6 +56,7 @@ def get_config() -> ConfigResponse:
         default_depth=s.default_depth,
         gemini_enabled=s.gemini_enabled,
         gemini_model=s.gemini_model,
+        gemini_thinking_level=s.gemini_thinking_level,
     )
 
 

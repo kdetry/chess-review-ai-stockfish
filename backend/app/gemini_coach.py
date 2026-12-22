@@ -76,6 +76,14 @@ def _select_moves_for_batch(moves: list[MoveAnalysis], max_moves: int = 16) -> l
     return selected
 
 
+def _build_generation_config(settings: Settings) -> dict[str, str]:
+    level = settings.gemini_thinking_level
+    # Gemini 4 models do not support "minimal"; fallback safely to "low".
+    if settings.gemini_model.startswith("gemini-4-") and level == "minimal":
+        level = "low"
+    return {"thinking_level": level}
+
+
 def enrich_review_with_gemini(
     *,
     settings: Settings,
@@ -117,6 +125,7 @@ def enrich_review_with_gemini(
             model=settings.gemini_model,
             input=prompt,
             system_instruction=_SYSTEM_INSTRUCTION,
+            generation_config=_build_generation_config(settings),
             store=False,
             response_format={
                 "type": "text",
@@ -176,6 +185,7 @@ def explain_single_move_with_gemini(
             model=settings.gemini_model,
             input=prompt,
             system_instruction=_SYSTEM_INSTRUCTION,
+            generation_config=_build_generation_config(settings),
             store=False,
             response_format={
                 "type": "text",
