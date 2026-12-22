@@ -4,6 +4,8 @@
 
 Chess.com Game Review benzeri, **hibrit mimarili** (Stockfish 19 + Deterministik Taktik Sınıflandırıcı + Gemini Koç API + Resimli A4 PDF Rapor Motoru) çift dilli (TR/EN) satranç maçı analiz aracı.
 
+![Satranç Analiz Stüdyosu Ekran Görüntüsü](./docs/screenshot.webp)
+
 ## Mimari
 
 - **Backend (`/backend`)**: Python FastAPI + `python-chess` + native **Stockfish 19** (`MultiPV=2`) + SQLite önbellek + **Gemini Interactions API** (`google-genai`, structured JSON output) + Google Chrome headless ile vektörel SVG → PDF üretimi.

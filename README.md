@@ -4,6 +4,8 @@
 
 A Chess.com-style **Game Review & Personal Coaching Studio** built with a hybrid architecture: **Stockfish 19** for exact calculation, a deterministic **Win% & tactics classifier** for move labeling, **Gemini Interactions API** for bilingual coaching commentary, and **illustrated A4 PDF coaching reports** with vector SVG chessboards.
 
+![Chess Review Studio Screenshot](./docs/screenshot.webp)
+
 ---
 
 ## Features
