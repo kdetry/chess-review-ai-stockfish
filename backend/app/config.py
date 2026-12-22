@@ -53,6 +53,7 @@ class Settings:
     stockfish_hash_mb: int
     gemini_api_key: str
     gemini_model: str
+    gemini_fallback_model: str
     gemini_thinking_level: str
     cors_origins: list[str]
     cache_db_path: Path
@@ -87,6 +88,9 @@ def get_settings() -> Settings:
         gemini_api_key=api_key,
         gemini_model=os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").strip()
         or "gemini-4-hydrogen",
+        gemini_fallback_model=os.getenv(
+            "GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite"
+        ).strip(),
         gemini_thinking_level=thinking_level,
         cors_origins=cors_origins,
         cache_db_path=DATA_DIR / "cache.sqlite3",

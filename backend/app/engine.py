@@ -458,11 +458,12 @@ def analyze_game(
     )
     overview_source = "rule"
     gemini_used = False
+    gemini_model_used: Optional[str] = None
 
     if use_gemini and settings.gemini_enabled:
         if on_progress:
             on_progress({"stage": "gemini", "current": 0, "total": 1, "percent": 92})
-        g_overview, ok = enrich_review_with_gemini(
+        g_overview, ok, used_model = enrich_review_with_gemini(
             settings=settings,
             metadata=metadata,
             summary_white=summary_white,
@@ -473,6 +474,7 @@ def analyze_game(
             overview = g_overview
             overview_source = "gemini"
             gemini_used = True
+            gemini_model_used = used_model
 
     key_plies = [m.ply for m in moves_analysis if m.is_key_moment]
 
@@ -493,6 +495,6 @@ def analyze_game(
         moves=moves_analysis,
         key_moment_plies=key_plies,
         gemini_used=gemini_used,
-        gemini_model=settings.gemini_model if gemini_used else None,
+        gemini_model=gemini_model_used if gemini_used else None,
         analyzed_at=datetime.now(timezone.utc).isoformat(),
     )

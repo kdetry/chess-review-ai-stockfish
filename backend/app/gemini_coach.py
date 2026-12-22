@@ -76,12 +76,61 @@ def _select_moves_for_batch(moves: list[MoveAnalysis], max_moves: int = 16) -> l
     return selected
 
 
-def _build_generation_config(settings: Settings) -> dict[str, str]:
-    level = settings.gemini_thinking_level
+def _build_generation_config(model: str, level: str) -> dict[str, str]:
     # Gemini 4 models do not support "minimal"; fallback safely to "low".
-    if settings.gemini_model.startswith("gemini-4-") and level == "minimal":
+    if model.startswith("gemini-4-") and level == "minimal":
         level = "low"
     return {"thinking_level": level}
+
+
+def _candidate_models(settings: Settings) -> list[str]:
+    models = [settings.gemini_model]
+    if settings.gemini_fallback_model and settings.gemini_fallback_model not in models:
+        models.append(settings.gemini_fallback_model)
+    return models
+
+
+def _call_interactions(
+    *,
+    settings: Settings,
+    prompt: str,
+    schema: dict,
+) -> tuple[Optional[str], Optional[str], Optional[str]]:
+    """Call Gemini Interactions API with fast timeout and automatic fallback model.
+
+    Returns (output_text, used_model, last_error).
+    """
+    client = genai.Client(
+        api_key=settings.gemini_api_key,
+        http_options={
+            "timeout": 20_000,
+            "retry_options": {"attempts": 1},
+        },
+    )
+    last_error: Optional[str] = None
+    for model in _candidate_models(settings):
+        try:
+            interaction = client.interactions.create(
+                model=model,
+                input=prompt,
+                system_instruction=_SYSTEM_INSTRUCTION,
+                generation_config=_build_generation_config(
+                    model, settings.gemini_thinking_level
+                ),
+                store=False,
+                response_format={
+                    "type": "text",
+                    "mime_type": "application/json",
+                    "schema": schema,
+                },
+            )
+            if interaction.output_text:
+                return interaction.output_text, model, None
+            last_error = f"Empty response from {model}."
+        except Exception as exc:
+            last_error = f"{model}: {exc}"
+            logger.warning("Gemini call failed on %s: %s", model, exc)
+    return None, None, last_error
 
 
 def enrich_review_with_gemini(
@@ -91,10 +140,10 @@ def enrich_review_with_gemini(
     summary_white: SideSummary,
     summary_black: SideSummary,
     moves: list[MoveAnalysis],
-) -> tuple[Optional[LocalizedText], bool]:
+) -> tuple[Optional[LocalizedText], bool, Optional[str]]:
     """Use Gemini Interactions API with structured JSON output to enrich key moves and game overview."""
     if not settings.gemini_enabled:
-        return None, False
+        return None, False, None
 
     selected = _select_moves_for_batch(moves)
     prompt_data = {
@@ -120,22 +169,14 @@ def enrich_review_with_gemini(
     )
 
     try:
-        client = genai.Client(api_key=settings.gemini_api_key)
-        interaction = client.interactions.create(
-            model=settings.gemini_model,
-            input=prompt,
-            system_instruction=_SYSTEM_INSTRUCTION,
-            generation_config=_build_generation_config(settings),
-            store=False,
-            response_format={
-                "type": "text",
-                "mime_type": "application/json",
-                "schema": BatchCoachOutput.model_json_schema(),
-            },
+        raw_text, used_model, err = _call_interactions(
+            settings=settings,
+            prompt=prompt,
+            schema=BatchCoachOutput.model_json_schema(),
         )
-        raw_text = interaction.output_text
         if not raw_text:
-            return None, False
+            logger.warning("Gemini batch coach enrichment failed: %s", err)
+            return None, False, None
         parsed = BatchCoachOutput.model_validate_json(raw_text)
         by_ply = {m.ply: m for m in moves}
         for item in parsed.comments:
@@ -150,10 +191,10 @@ def enrich_review_with_gemini(
             tr=parsed.overview_tr.strip(),
             en=parsed.overview_en.strip(),
         )
-        return overview, True
+        return overview, True, used_model
     except Exception as exc:
         logger.warning("Gemini batch coach enrichment failed: %s", exc)
-        return None, False
+        return None, False, None
 
 
 def explain_single_move_with_gemini(
@@ -162,9 +203,9 @@ def explain_single_move_with_gemini(
     metadata: GameMetadata,
     move: MoveAnalysis,
     question: Optional[str] = None,
-) -> tuple[Optional[LocalizedText], Optional[str]]:
+) -> tuple[Optional[LocalizedText], Optional[str], Optional[str]]:
     if not settings.gemini_enabled:
-        return None, "GEMINI_API_KEY is not configured on backend."
+        return None, None, "GEMINI_API_KEY is not configured on backend."
 
     payload = {
         "opening": metadata.opening_name,
@@ -180,24 +221,19 @@ def explain_single_move_with_gemini(
     )
 
     try:
-        client = genai.Client(api_key=settings.gemini_api_key)
-        interaction = client.interactions.create(
-            model=settings.gemini_model,
-            input=prompt,
-            system_instruction=_SYSTEM_INSTRUCTION,
-            generation_config=_build_generation_config(settings),
-            store=False,
-            response_format={
-                "type": "text",
-                "mime_type": "application/json",
-                "schema": SingleMoveCoachOutput.model_json_schema(),
-            },
+        raw_text, used_model, err = _call_interactions(
+            settings=settings,
+            prompt=prompt,
+            schema=SingleMoveCoachOutput.model_json_schema(),
         )
-        raw_text = interaction.output_text
         if not raw_text:
-            return None, "Empty response from Gemini."
+            return None, None, err or "Empty response from Gemini."
         parsed = SingleMoveCoachOutput.model_validate_json(raw_text)
-        return LocalizedText(tr=parsed.tr.strip(), en=parsed.en.strip()), None
+        return (
+            LocalizedText(tr=parsed.tr.strip(), en=parsed.en.strip()),
+            used_model,
+            None,
+        )
     except Exception as exc:
         logger.warning("Gemini single move explanation failed: %s", exc)
-        return None, str(exc)
+        return None, None, str(exc)

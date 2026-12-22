@@ -201,7 +201,7 @@ async def coach_explain(req: CoachExplainRequest) -> CoachExplainResponse:
             model=review.gemini_model or s.gemini_model,
         )
 
-    explanation, err = await asyncio.to_thread(
+    explanation, used_model, err = await asyncio.to_thread(
         explain_single_move_with_gemini,
         settings=s,
         metadata=review.metadata,
@@ -209,17 +209,18 @@ async def coach_explain(req: CoachExplainRequest) -> CoachExplainResponse:
         question=req.question,
     )
     if explanation:
+        final_model = used_model or s.gemini_model
         if not req.question:
             target.explanation = explanation
             target.coach_source = "gemini"
             review.gemini_used = True
-            review.gemini_model = s.gemini_model
+            review.gemini_model = final_model
             cache.put(review)
         return CoachExplainResponse(
             ply=target.ply,
             explanation=explanation,
             source="gemini",
-            model=s.gemini_model,
+            model=final_model,
         )
 
     return CoachExplainResponse(
