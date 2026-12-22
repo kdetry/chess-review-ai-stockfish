@@ -1,0 +1,22 @@
+# Environment & secrets
+.env
+*.env.local
+backend/.env
+
+# Python
+backend/.venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+*.sqlite3-journal
+backend/data/cache.sqlite3
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# macOS / Editors
+.DS_Store
+.vscode/
+.idea/
