@@ -54,6 +54,31 @@ class ReviewCache:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS batch_reports (
+                    batch_id TEXT PRIMARY KEY,
+                    username TEXT NOT NULL,
+                    game_count INTEGER NOT NULL,
+                    filter_time_class TEXT NOT NULL,
+                    avg_accuracy REAL NOT NULL,
+                    win_rate REAL NOT NULL,
+                    payload TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS batch_pdfs (
+                    cache_key TEXT PRIMARY KEY,
+                    pdf_bytes BLOB NOT NULL,
+                    filename TEXT NOT NULL,
+                    html TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
             conn.commit()
 
     def get(self, game_id: str) -> Optional[GameReview]:
@@ -138,6 +163,74 @@ class ReviewCache:
             conn.execute(
                 """
                 INSERT OR REPLACE INTO reports (cache_key, pdf_bytes, filename, html, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (cache_key, pdf_bytes, filename, html, created_at),
+            )
+            conn.commit()
+
+    def put_batch_report(self, batch_id: str, username: str, game_count: int, filter_time_class: str, avg_accuracy: float, win_rate: float, payload: str, created_at: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO batch_reports (
+                    batch_id, username, game_count, filter_time_class,
+                    avg_accuracy, win_rate, payload, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (batch_id, username, game_count, filter_time_class, avg_accuracy, win_rate, payload, created_at),
+            )
+            conn.commit()
+
+    def get_batch_report(self, batch_id: str) -> Optional[str]:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT payload FROM batch_reports WHERE batch_id = ?", (batch_id,)
+            ).fetchone()
+        return str(row[0]) if row else None
+
+    def list_batch_reports(self, limit: int = 15) -> list[dict]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT batch_id, username, game_count, filter_time_class,
+                       avg_accuracy, win_rate, created_at
+                FROM batch_reports
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [
+            {
+                "batch_id": r[0],
+                "username": r[1],
+                "game_count": r[2],
+                "filter_time_class": r[3],
+                "avg_accuracy": r[4],
+                "win_rate": r[5],
+                "created_at": r[6],
+            }
+            for r in rows
+        ]
+
+    def get_batch_pdf(self, cache_key: str) -> Optional[tuple[bytes, str, str]]:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT pdf_bytes, filename, html FROM batch_pdfs WHERE cache_key = ?",
+                (cache_key,),
+            ).fetchone()
+        if not row:
+            return None
+        return bytes(row[0]), str(row[1]), str(row[2])
+
+    def put_batch_pdf(
+        self, cache_key: str, pdf_bytes: bytes, filename: str, html: str, created_at: str
+    ) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO batch_pdfs (cache_key, pdf_bytes, filename, html, created_at)
                 VALUES (?, ?, ?, ?, ?)
                 """,
                 (cache_key, pdf_bytes, filename, html, created_at),

@@ -12,6 +12,8 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 
+from .batch_analyzer import run_batch_analysis
+from .batch_report import render_batch_report_html
 from .cache import ReviewCache, compute_game_id
 from .chesscom import fetch_recent_games
 from .config import get_settings, normalize_lang
@@ -19,6 +21,9 @@ from .engine import analyze_game
 from .gemini_coach import explain_single_move_with_gemini
 from .models import (
     AnalyzeRequest,
+    BatchAnalyzeRequest,
+    BatchPdfRequest,
+    BatchReport,
     ChessComGameSummary,
     CoachExplainRequest,
     CoachExplainResponse,
@@ -318,3 +323,113 @@ def get_report_html_preview(
     if not cached:
         raise HTTPException(status_code=404, detail="Report not generated yet.")
     return HTMLResponse(content=cached[2])
+
+
+@app.post("/api/batch/analyze/stream")
+async def batch_analyze_stream(req: BatchAnalyzeRequest) -> StreamingResponse:
+    s = get_settings()
+
+    async def event_gen() -> AsyncGenerator[str, None]:
+        def sse(event: str, data: dict) -> str:
+            return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+        q: queue.Queue[tuple[str, dict]] = queue.Queue()
+
+        def worker() -> None:
+            try:
+                report = run_batch_analysis(
+                    req=req,
+                    settings=s,
+                    cache=cache,
+                    opening_book=opening_book,
+                    on_progress=lambda p: q.put(("progress", p)),
+                )
+                q.put(("complete", report.model_dump()))
+            except Exception as exc:
+                q.put(("error", {"detail": str(exc)}))
+
+        thread = threading.Thread(target=worker, daemon=True)
+        thread.start()
+
+        while True:
+            try:
+                evt, payload = q.get_nowait()
+                yield sse(evt, payload)
+                if evt in ("complete", "error"):
+                    break
+            except queue.Empty:
+                if not thread.is_alive():
+                    break
+                await asyncio.sleep(0.12)
+
+    return StreamingResponse(
+        event_gen(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@app.get("/api/batch/history")
+def list_batch_history(limit: int = Query(default=15, ge=1, le=50)) -> list[dict]:
+    return cache.list_batch_reports(limit=limit)
+
+
+@app.get("/api/batch/{batch_id}", response_model=BatchReport)
+def get_batch_report(batch_id: str) -> BatchReport:
+    raw = cache.get_batch_report(batch_id)
+    if not raw:
+        raise HTTPException(status_code=404, detail="Batch report not found.")
+    return BatchReport.model_validate_json(raw)
+
+
+@app.post("/api/batch/report/pdf")
+async def generate_batch_pdf(req: BatchPdfRequest) -> Response:
+    s = get_settings()
+    raw = cache.get_batch_report(req.batch_id)
+    if not raw:
+        raise HTTPException(status_code=404, detail="Batch report not found.")
+    report = BatchReport.model_validate_json(raw)
+    lang = normalize_lang(req.lang or s.default_lang)
+    cache_key = f"{report.batch_id}:{lang}"
+    filename = f"chess-progress-{_safe_filename(report.username)}-{report.game_count}g-{lang}.pdf"
+
+    if not req.force_refresh:
+        cached = cache.get_batch_pdf(cache_key)
+        if cached:
+            pdf_bytes, cached_name, _ = cached
+            return Response(
+                content=pdf_bytes,
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{cached_name}"',
+                    "X-Report-Cache": "HIT",
+                },
+            )
+
+    try:
+        html_doc = render_batch_report_html(report, lang)  # type: ignore[arg-type]
+        pdf_bytes = await asyncio.to_thread(render_html_to_pdf, html_doc)
+        cache.put_batch_pdf(
+            cache_key,
+            pdf_bytes,
+            filename,
+            html_doc,
+            datetime.now(timezone.utc).isoformat(),
+        )
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "X-Report-Cache": "MISS",
+                "X-Coach-Source": report.coach_source,
+            },
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Batch PDF failed: {exc}") from exc

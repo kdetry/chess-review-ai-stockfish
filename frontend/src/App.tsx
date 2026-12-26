@@ -3,6 +3,10 @@ import { Chess } from 'chess.js';
 import { X } from 'lucide-react';
 import {
   AnalyzeProgress,
+  BatchHistoryItem,
+  BatchProgress,
+  BatchReport,
+  ChessComGameSummary,
   ConfigResponse,
   GameReview,
   HistoryItem,
@@ -10,9 +14,13 @@ import {
   Side,
 } from './types';
 import {
+  analyzeBatchStream,
   analyzeGameStream,
   askCoachExplain,
+  downloadBatchReportPdf,
   downloadPlayerReportPdf,
+  fetchBatchById,
+  fetchBatchHistory,
   fetchConfig,
   fetchHistory,
   fetchReviewById,
@@ -28,6 +36,7 @@ import { SummaryPanel } from './components/SummaryPanel';
 import { CoachCard } from './components/CoachCard';
 import { MoveList } from './components/MoveList';
 import { ReviewControls } from './components/ReviewControls';
+import { BatchReportView } from './components/BatchReportView';
 
 interface PreviewState {
   mode: 'best' | 'reply';
@@ -76,6 +85,13 @@ export default function App() {
   const [progress, setProgress] = useState<AnalyzeProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [batchReport, setBatchReport] = useState<BatchReport | null>(null);
+  const [batchAnalyzing, setBatchAnalyzing] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<BatchProgress | null>(null);
+  const [batchPdfLoading, setBatchPdfLoading] = useState(false);
+  const [batchPdfError, setBatchPdfError] = useState<string | null>(null);
+  const batchAbortRef = useRef<AbortController | null>(null);
+
   const [isPlaying, setIsPlaying] = useState(false);
   const [autoPauseKey, setAutoPauseKey] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -88,7 +104,9 @@ export default function App() {
   const [reportError, setReportError] = useState<string | null>(null);
 
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyTab, setHistoryTab] = useState<'single' | 'batch'>('single');
   const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
+  const [batchHistoryItems, setBatchHistoryItems] = useState<BatchHistoryItem[]>([]);
 
   const playTimerRef = useRef<number | null>(null);
   const previewTimerRef = useRef<number | null>(null);
@@ -278,20 +296,94 @@ export default function App() {
     }
   };
 
-  const handleOpenHistory = async () => {
-    setHistoryOpen(true);
-    const items = await fetchHistory();
-    setHistoryItems(items);
+  const handleBatchAnalyze = async (opts: {
+    username: string;
+    games: ChessComGameSummary[];
+    depth: number;
+    useGemini: boolean;
+    filterTimeClass: string;
+  }) => {
+    const controller = new AbortController();
+    batchAbortRef.current = controller;
+    setBatchAnalyzing(true);
+    setError(null);
+    setBatchPdfError(null);
+    setBatchProgress({
+      stage: 'analyzing',
+      game_index: 0,
+      total_games: opts.games.length,
+      game_percent: 0,
+      overall_percent: 2,
+      cached_hits: 0,
+      label: opts.username,
+    });
+    try {
+      const rep = await analyzeBatchStream(
+        { ...opts, lang },
+        (p) => setBatchProgress(p),
+        controller.signal
+      );
+      setReview(null);
+      setBatchReport(rep);
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      setBatchAnalyzing(false);
+      batchAbortRef.current = null;
+    }
   };
 
-  const handleLoadHistory = async (gameId: string) => {
+  const handleCancelBatch = () => {
+    batchAbortRef.current?.abort();
+  };
+
+  const handleDownloadBatchPdf = async () => {
+    if (!batchReport) return;
+    setBatchPdfLoading(true);
+    setBatchPdfError(null);
+    try {
+      await downloadBatchReportPdf({
+        batchId: batchReport.batch_id,
+        username: batchReport.username,
+        gameCount: batchReport.game_count,
+        lang,
+      });
+    } catch (err) {
+      setBatchPdfError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBatchPdfLoading(false);
+    }
+  };
+
+  const handleOpenHistory = async () => {
+    setHistoryOpen(true);
+    const [items, bItems] = await Promise.all([fetchHistory(), fetchBatchHistory()]);
+    setHistoryItems(items);
+    setBatchHistoryItems(bItems);
+  };
+
+  const handleLoadHistory = async (gameId: string, ply = 0) => {
     try {
       const loaded = await fetchReviewById(gameId);
+      setBatchReport(null);
       setReview(loaded);
-      setCurrentPly(0);
+      setCurrentPly(ply);
       setRightTab('summary');
       setIsPlaying(false);
       setPreview(null);
+      setHistoryOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleLoadBatchHistory = async (batchId: string) => {
+    try {
+      const loaded = await fetchBatchById(batchId);
+      setReview(null);
+      setBatchReport(loaded);
       setHistoryOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -420,25 +512,41 @@ export default function App() {
         lang={lang}
         onLangChange={setLang}
         config={config}
-        hasReview={Boolean(review)}
+        hasReview={Boolean(review || batchReport)}
         onNewAnalysis={() => {
           setIsPlaying(false);
           setPreview(null);
           setReview(null);
+          setBatchReport(null);
           setError(null);
         }}
         onOpenHistory={handleOpenHistory}
       />
 
-      {!review ? (
+      {batchReport ? (
+        <main className="flex-1">
+          <BatchReportView
+            report={batchReport}
+            lang={lang}
+            onDownloadPdf={handleDownloadBatchPdf}
+            downloadingPdf={batchPdfLoading}
+            pdfError={batchPdfError}
+            onOpenGame={(gid, ply) => handleLoadHistory(gid, ply ?? 0)}
+          />
+        </main>
+      ) : !review ? (
         <main className="flex-1">
           <InputPanel
             lang={lang}
             config={config}
             analyzing={analyzing}
             progress={progress}
+            batchAnalyzing={batchAnalyzing}
+            batchProgress={batchProgress}
             error={error}
             onAnalyze={handleAnalyze}
+            onBatchAnalyze={handleBatchAnalyze}
+            onCancelBatch={handleCancelBatch}
           />
         </main>
       ) : (
@@ -613,31 +721,81 @@ export default function App() {
                 <X className="w-4 h-4" />
               </button>
             </div>
+            <div className="grid grid-cols-2 border-b border-[#3a3731] bg-[#24231f]">
+              <button
+                onClick={() => setHistoryTab('single')}
+                className={`py-2 text-xs font-bold transition ${
+                  historyTab === 'single'
+                    ? 'text-white border-b-2 border-[#81b64c]'
+                    : 'text-[#9c988f] hover:text-white'
+                }`}
+              >
+                {t(lang, 'historySingleTab')} ({historyItems.length})
+              </button>
+              <button
+                onClick={() => setHistoryTab('batch')}
+                className={`py-2 text-xs font-bold transition ${
+                  historyTab === 'batch'
+                    ? 'text-white border-b-2 border-[#26c2a3]'
+                    : 'text-[#9c988f] hover:text-white'
+                }`}
+              >
+                {t(lang, 'historyBatchTab')} ({batchHistoryItems.length})
+              </button>
+            </div>
             <div className="max-h-[60vh] overflow-y-auto p-3 space-y-2">
-              {historyItems.length === 0 ? (
+              {historyTab === 'single' ? (
+                historyItems.length === 0 ? (
+                  <div className="text-center text-xs text-[#9c988f] py-8">
+                    {t(lang, 'noHistory')}
+                  </div>
+                ) : (
+                  historyItems.map((item) => (
+                    <button
+                      key={item.game_id}
+                      onClick={() => handleLoadHistory(item.game_id)}
+                      className="w-full text-left p-3 rounded-xl bg-[#21201d] hover:bg-[#32302b] border border-[#36342f] transition"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs font-bold text-white">
+                        <span className="truncate">
+                          {item.white} vs {item.black}
+                        </span>
+                        <span className="font-mono text-[#c5c1b8]">{item.result}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-[#9c988f] mt-1">
+                        <span>
+                          {item.opening_name || 'Standard'} • d={item.depth}
+                        </span>
+                        <span className="font-mono">
+                          {item.accuracy_white.toFixed(1)}% / {item.accuracy_black.toFixed(1)}%
+                        </span>
+                      </div>
+                    </button>
+                  ))
+                )
+              ) : batchHistoryItems.length === 0 ? (
                 <div className="text-center text-xs text-[#9c988f] py-8">
-                  {t(lang, 'noHistory')}
+                  {t(lang, 'noBatchHistory')}
                 </div>
               ) : (
-                historyItems.map((item) => (
+                batchHistoryItems.map((b) => (
                   <button
-                    key={item.game_id}
-                    onClick={() => handleLoadHistory(item.game_id)}
-                    className="w-full text-left p-3 rounded-xl bg-[#21201d] hover:bg-[#32302b] border border-[#36342f] transition"
+                    key={b.batch_id}
+                    onClick={() => handleLoadBatchHistory(b.batch_id)}
+                    className="w-full text-left p-3 rounded-xl bg-[#21201d] hover:bg-[#23332e] border border-[#36342f] transition"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs font-bold text-white">
                       <span className="truncate">
-                        {item.white} vs {item.black}
+                        {b.username} — {b.game_count}{' '}
+                        {lang === 'tr' ? 'maç' : 'games'}
                       </span>
-                      <span className="font-mono text-[#c5c1b8]">{item.result}</span>
+                      <span className="font-mono text-[#26c2a3]">
+                        {b.avg_accuracy.toFixed(1)}%
+                      </span>
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-[#9c988f] mt-1">
-                      <span>
-                        {item.opening_name || 'Standard'} • d={item.depth}
-                      </span>
-                      <span className="font-mono">
-                        {item.accuracy_white.toFixed(1)}% / {item.accuracy_black.toFixed(1)}%
-                      </span>
+                      <span className="capitalize">{b.filter_time_class}</span>
+                      <span className="font-mono">{b.win_rate.toFixed(0)}% score</span>
                     </div>
                   </button>
                 ))

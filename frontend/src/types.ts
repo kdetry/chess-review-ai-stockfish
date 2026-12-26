@@ -180,3 +180,162 @@ export interface CoachExplainResponse {
   model?: string | null;
   error?: string | null;
 }
+
+export interface BatchProgress {
+  stage: string;
+  game_index: number;
+  total_games: number;
+  game_percent: number;
+  overall_percent: number;
+  cached_hits: number;
+  label: string;
+  cache_hit?: boolean;
+}
+
+export interface BatchGamePoint {
+  index: number;
+  game_id: string;
+  date: string;
+  end_time: number;
+  opponent: string;
+  color: Side;
+  outcome: 'win' | 'loss' | 'draw';
+  time_class: string;
+  user_rating?: number | null;
+  opponent_rating?: number | null;
+  accuracy: number;
+  estimated_elo: number;
+  avg_cp_loss: number;
+  opening_eco?: string | null;
+  opening_name?: string | null;
+  brilliants: number;
+  greats: number;
+  inaccuracies: number;
+  mistakes: number;
+  misses: number;
+  blunders: number;
+  missed_mates: number;
+}
+
+export interface OpeningAggregateStat {
+  name: string;
+  eco?: string | null;
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  win_rate: number;
+  avg_accuracy: number;
+  avg_blunders: number;
+}
+
+export interface BucketStat {
+  key: string;
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  win_rate: number;
+  avg_accuracy: number;
+  avg_blunders: number;
+}
+
+export interface PhaseAggregateStat {
+  phase: 'opening' | 'middlegame' | 'endgame';
+  total_moves: number;
+  avg_accuracy: number;
+  mistakes: number;
+  blunders: number;
+  brilliants: number;
+}
+
+export interface TacticProfileItem {
+  tag: string;
+  count: number;
+}
+
+export interface BatchKeyMoment {
+  game_id: string;
+  ply: number;
+  move_number: number;
+  side: Side;
+  opponent: string;
+  date: string;
+  san: string;
+  classification: Classification;
+  fen_before: string;
+  from_square: string;
+  to_square: string;
+  best_move_uci?: string | null;
+  best_move_san?: string | null;
+  best_move_from?: string | null;
+  best_move_to?: string | null;
+  pv_best_san: string[];
+  pv_after_san: string[];
+  eval_before_cp?: number | null;
+  mate_before?: number | null;
+  eval_after_cp?: number | null;
+  mate_after?: number | null;
+  win_pct_loss: number;
+  missed_mate_in?: number | null;
+  explanation: LocalizedText;
+  coach_title?: LocalizedText | null;
+  coach_lesson?: LocalizedText | null;
+}
+
+export interface BatchCoachSummary {
+  headline: LocalizedText;
+  executive_summary: LocalizedText;
+  strengths: Record<Lang, string[]>;
+  habits_to_fix: Record<Lang, string[]>;
+  study_plan: Record<Lang, string[]>;
+}
+
+export interface BatchReport {
+  batch_id: string;
+  username: string;
+  game_count: number;
+  depth: number;
+  filter_time_class: string;
+  cached_hits: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  win_rate: number;
+  avg_accuracy: number;
+  accuracy_delta: number;
+  avg_estimated_elo: number;
+  avg_cp_loss: number;
+  total_brilliants: number;
+  total_greats: number;
+  total_inaccuracies: number;
+  total_mistakes: number;
+  total_misses: number;
+  total_blunders: number;
+  total_missed_mates: number;
+  missed_mate_breakdown: Record<string, number>;
+  game_points: BatchGamePoint[];
+  by_color: BucketStat[];
+  by_time_class: BucketStat[];
+  by_phase: PhaseAggregateStat[];
+  openings_best: OpeningAggregateStat[];
+  openings_worst: OpeningAggregateStat[];
+  all_openings: OpeningAggregateStat[];
+  tactic_profile: TacticProfileItem[];
+  key_moments: BatchKeyMoment[];
+  coach: BatchCoachSummary;
+  coach_source: string;
+  gemini_used: boolean;
+  gemini_model?: string | null;
+  created_at: string;
+}
+
+export interface BatchHistoryItem {
+  batch_id: string;
+  username: string;
+  game_count: number;
+  filter_time_class: string;
+  avg_accuracy: number;
+  win_rate: number;
+  created_at: string;
+}

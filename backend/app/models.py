@@ -162,6 +162,171 @@ class PlayerReportRequest(BaseModel):
     force_refresh: bool = False
 
 
+class BatchGameInput(BaseModel):
+    pgn: str = Field(..., min_length=5)
+    url: Optional[str] = None
+    time_class: str = "standard"
+    end_time: int = 0
+    user_color: Side = "white"
+    user_outcome: Literal["win", "loss", "draw"] = "draw"
+    opponent: str = ""
+    opponent_rating: Optional[int] = None
+    user_rating: Optional[int] = None
+
+
+class BatchAnalyzeRequest(BaseModel):
+    username: str = Field(..., min_length=1)
+    games: list[BatchGameInput] = Field(..., min_length=1, max_length=30)
+    depth: int = Field(default=10, ge=8, le=18)
+    use_gemini: bool = True
+    lang: Optional[Lang] = None
+    filter_time_class: str = "all"
+
+
+class BatchGamePoint(BaseModel):
+    index: int  # 1-based chronological order (oldest -> newest)
+    game_id: str
+    date: str
+    end_time: int
+    opponent: str
+    color: Side
+    outcome: Literal["win", "loss", "draw"]
+    time_class: str
+    user_rating: Optional[int] = None
+    opponent_rating: Optional[int] = None
+    accuracy: float
+    estimated_elo: int
+    avg_cp_loss: float
+    opening_eco: Optional[str] = None
+    opening_name: Optional[str] = None
+    brilliants: int = 0
+    greats: int = 0
+    inaccuracies: int = 0
+    mistakes: int = 0
+    misses: int = 0
+    blunders: int = 0
+    missed_mates: int = 0
+
+
+class OpeningAggregateStat(BaseModel):
+    name: str
+    eco: Optional[str] = None
+    games: int
+    wins: int
+    draws: int
+    losses: int
+    win_rate: float
+    avg_accuracy: float
+    avg_blunders: float
+
+
+class BucketStat(BaseModel):
+    key: str
+    games: int
+    wins: int
+    draws: int
+    losses: int
+    win_rate: float
+    avg_accuracy: float
+    avg_blunders: float
+
+
+class PhaseAggregateStat(BaseModel):
+    phase: Literal["opening", "middlegame", "endgame"]
+    total_moves: int
+    avg_accuracy: float
+    mistakes: int
+    blunders: int
+    brilliants: int
+
+
+class TacticProfileItem(BaseModel):
+    tag: str
+    count: int
+
+
+class BatchKeyMoment(BaseModel):
+    game_id: str
+    ply: int
+    move_number: int
+    side: Side
+    opponent: str
+    date: str
+    san: str
+    classification: Classification
+    fen_before: str
+    from_square: str
+    to_square: str
+    best_move_uci: Optional[str] = None
+    best_move_san: Optional[str] = None
+    best_move_from: Optional[str] = None
+    best_move_to: Optional[str] = None
+    pv_best_san: list[str] = Field(default_factory=list)
+    pv_after_san: list[str] = Field(default_factory=list)
+    eval_before_cp: Optional[int] = None
+    mate_before: Optional[int] = None
+    eval_after_cp: Optional[int] = None
+    mate_after: Optional[int] = None
+    win_pct_loss: float = 0.0
+    missed_mate_in: Optional[int] = None
+    explanation: LocalizedText
+    coach_title: Optional[LocalizedText] = None
+    coach_lesson: Optional[LocalizedText] = None
+
+
+class BatchCoachSummary(BaseModel):
+    headline: LocalizedText
+    executive_summary: LocalizedText
+    strengths: dict[Lang, list[str]]
+    habits_to_fix: dict[Lang, list[str]]
+    study_plan: dict[Lang, list[str]]  # 4-week plan
+
+
+class BatchReport(BaseModel):
+    batch_id: str
+    username: str
+    game_count: int
+    depth: int
+    filter_time_class: str
+    cached_hits: int = 0
+    wins: int
+    draws: int
+    losses: int
+    win_rate: float
+    avg_accuracy: float
+    accuracy_delta: float  # second half avg - first half avg
+    avg_estimated_elo: int
+    avg_cp_loss: float
+    total_brilliants: int
+    total_greats: int
+    total_inaccuracies: int
+    total_mistakes: int
+    total_misses: int
+    total_blunders: int
+    total_missed_mates: int
+    missed_mate_breakdown: dict[str, int] = Field(default_factory=dict)
+    game_points: list[BatchGamePoint] = Field(default_factory=list)
+    by_color: list[BucketStat] = Field(default_factory=list)
+    by_time_class: list[BucketStat] = Field(default_factory=list)
+    by_phase: list[PhaseAggregateStat] = Field(default_factory=list)
+    openings_best: list[OpeningAggregateStat] = Field(default_factory=list)
+    openings_worst: list[OpeningAggregateStat] = Field(default_factory=list)
+    all_openings: list[OpeningAggregateStat] = Field(default_factory=list)
+    tactic_profile: list[TacticProfileItem] = Field(default_factory=list)
+    key_moments: list[BatchKeyMoment] = Field(default_factory=list)
+    coach: BatchCoachSummary
+    coach_source: str = "rule"
+    gemini_used: bool = False
+    gemini_model: Optional[str] = None
+    created_at: str
+
+
+class BatchPdfRequest(BaseModel):
+    batch_id: str
+    lang: Optional[Lang] = None
+    force_refresh: bool = False
+
+
 class CoachExplainResponse(BaseModel):
     ply: int
     explanation: LocalizedText

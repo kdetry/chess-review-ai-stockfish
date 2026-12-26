@@ -62,7 +62,7 @@ def _pv_to_san(board: chess.Board, pv_moves: list[chess.Move], limit: int = 6) -
 
 def _per_move_time_cap(depth: int) -> float:
     if depth <= 10:
-        return 0.15
+        return 0.14
     if depth <= 12:
         return 0.28
     if depth <= 15:
