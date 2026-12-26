@@ -48,6 +48,6 @@ Tarayıcıda `http://localhost:5173` adresini açın (veya kök dizinden tek kom
 - **Tahta üzeri rozetler ve oklar** (hata oku + yeşil en iyi hamle oku)
 - **Analizi İzle (Auto-play)** + "Kritik Anlarda Duraklat" + hız ayarı + Web Audio sesler + klavye kısayolları (`←`, `→`, `Space`, `F`)
 - **"En İyi Devamı Göster"** ve **"Cezalandırmayı Göster"** animasyonlu PV oynatma
-- **Gemini Koç** (`GEMINI_THINKING_LEVEL=low` varsayılan + `GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite` otomatik yedek) ile maç özeti, kritik hamle yorumları ve hamleye özel soru-cevap (API anahtarı yoksa otomatik kural tabanlı taktik motoruna düşer)
+- **Gemini Koç** (`GEMINI_THINKING_LEVEL=low` varsayılan + `GEMINI_FALLBACK_MODEL=gemini-4-neon` otomatik yedek) ile maç özeti, kritik hamle yorumları ve hamleye özel soru-cevap (API anahtarı yoksa otomatik kural tabanlı taktik motoruna düşer)
 - **Kişiye Özel Resimli PDF Koç Raporu**: Hem Beyaz hem Siyah oyuncu için ayrı butonla vektörel SVG tahta diyagramları, faz bazlı performans tablosu, avantaj grafiği ve kişisel çalışma planı içeren A4 PDF indirme
 - **SQLite Önbellek** ve geçmiş analizler penceresi

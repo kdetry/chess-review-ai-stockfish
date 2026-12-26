@@ -24,7 +24,7 @@ A Chess.com-style **Game Review & Personal Coaching Studio** built with a hybrid
 - **Gemini AI Coach (with Automatic Fallback)**:
   - Uses the official `google-genai` Interactions API with strict JSON structured output grounded **only** in verified Stockfish data and detected tactics (fork, pin, hanging piece, mate, sacrifice, material loss)
   - Supports configurable `GEMINI_THINKING_LEVEL` (`low` default, `medium`, `high`, `xhigh`)
-  - Fast timeout, single-attempt retry, and automatic `GEMINI_FALLBACK_MODEL` (`gemini-3.5-flash-lite`) fallback on `503`/`429`
+  - Fast timeout, single-attempt retry, and automatic `GEMINI_FALLBACK_MODEL` (`gemini-4-neon`) fallback on `503`/`429`
   - Gracefully falls back to deterministic rule-based coaching if `GEMINI_API_KEY` is not set
   - Interactive move-level Q&A directly inside the Coach Card
 - **Illustrated Personal Coaching PDF Reports (per player)**:
@@ -115,9 +115,10 @@ STOCKFISH_HASH_MB=128
 
 # Gemini API (optional)
 GEMINI_API_KEY=your_api_key_here
-GEMINI_MODEL=gemini-4-hydrogen
-GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite
-# Thinking level: low | medium | high | xhigh (or minimal on flash-lite models)
+GEMINI_MODEL=gemini-4-helium
+# Automatic fallback if primary model returns 503/429 or times out
+GEMINI_FALLBACK_MODEL=gemini-4-neon
+# Thinking level: low | medium | high | xhigh
 GEMINI_THINKING_LEVEL=low
 ```
 

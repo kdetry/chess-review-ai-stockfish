@@ -86,10 +86,10 @@ def get_settings() -> Settings:
         stockfish_threads=max(1, min(8, int(os.getenv("STOCKFISH_THREADS", "2")))),
         stockfish_hash_mb=max(32, min(1024, int(os.getenv("STOCKFISH_HASH_MB", "128")))),
         gemini_api_key=api_key,
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").strip()
-        or "gemini-4-hydrogen",
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-4-helium").strip()
+        or "gemini-4-helium",
         gemini_fallback_model=os.getenv(
-            "GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite"
+            "GEMINI_FALLBACK_MODEL", "gemini-4-neon"
         ).strip(),
         gemini_thinking_level=thinking_level,
         cors_origins=cors_origins,
