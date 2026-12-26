@@ -2,13 +2,22 @@
 
 > 🇬🇧 For English documentation, see [README.md](./README.md).
 
-Chess.com Game Review benzeri, **hibrit mimarili** (Stockfish 19 + Deterministik Taktik Sınıflandırıcı + Gemini Koç API + Resimli A4 PDF Rapor Motoru) çift dilli (TR/EN) satranç maçı analiz aracı.
+Chess.com Game Review benzeri, **hibrit mimarili** (Stockfish 19 + Deterministik Taktik & Kaçan Mat Sınıflandırıcı + Gemini Koç API + Çoklu Maç Gelişim Raporu + Resimli A4 PDF Motoru) çift dilli (TR/EN) satranç maçı analiz aracı.
 
-![Satranç Analiz Stüdyosu Ekran Görüntüsü](./docs/screenshot.webp)
+## Ekran Görüntüleri
+
+### 1. Chess.com İçe Aktarma & Çoklu Maç Seçimi (`hikaru`)
+![Satranç Analiz Stüdyosu Ana Ekran](./docs/home.webp)
+
+### 2. Tekil Maç İnteraktif Analiz Ekranı (`hikaru`)
+![Satranç Analiz Stüdyosu Ana Rapor Ekranı](./docs/review.webp)
+
+### 3. Çoklu Maç Gelişim & Performans Raporu (`hikaru`)
+![Satranç Analiz Stüdyosu Çoklu Maç Raporu](./docs/batch-report.webp)
 
 ## Mimari
 
-- **Backend (`/backend`)**: Python FastAPI + `python-chess` + native **Stockfish 19** (`MultiPV=2`) + SQLite önbellek + **Gemini Interactions API** (`google-genai`, structured JSON output) + Google Chrome headless ile vektörel SVG → PDF üretimi.
+- **Backend (`/backend`)**: Python FastAPI + `python-chess` + native **Stockfish 19** (`MultiPV=2`, hamle başı süre tavanlı) + SQLite önbellek + **Gemini Interactions API** (`google-genai`, structured JSON output) + Google Chrome headless ile vektörel SVG → PDF üretimi.
 - **Frontend (`/frontend`)**: Vite + React + TypeScript + Tailwind CSS + `react-chessboard` + `chess.js`.
 - **Çift Dilli (TR / EN)**: Varsayılan dil backend'deki `DEFAULT_LANG` (`tr` veya `en`) ayarından gelir ve `/api/config` üzerinden arayüze aktarılır. Kullanıcı üst bardan anlık dil değiştirebilir.
 
@@ -40,14 +49,19 @@ Tarayıcıda `http://localhost:5173` adresini açın (veya kök dizinden tek kom
 
 ## Özellikler
 
-- **Chess.com API** ile kullanıcı adı üzerinden son maçları çekme
-- **PGN** yapıştırma veya `.pgn` dosyası yükleme
-- **Win% tabanlı sınıflandırma**: `!!` Mükemmel, `!` Harika, `★` En İyi, `✓` Çok İyi, `●` İyi, `B` Kitap, `?!` Küçük Hata, `?` Basit Hata, `✗` Kaçırılan, `??` Kritik Hata
+- **Chess.com API & PGN**: Kullanıcı adıyla son 50 maçı çekme, zaman kontrolü filtresi (`Tümü / Rapid / Blitz / Bullet`), PGN yapıştırma veya `.pgn` dosyası yükleme
+- **Hızlı & Takılmayan Stockfish 19 Analizi**: Varsayılan **Hızlı (`depth=12`, `0.28s` tavan)**, `Dengeli (15)`, `Derin (18)` ve çoklu tarama için **Toplu Hızlı (`depth=10`, `0.14s` tavan)**; açılış kitabındaki pozisyonlar için hafif hızlı değerlendirme
+- **Win% Tabanlı Sınıflandırma & Kaçırılan Mat Analizi**:
+  - `!!` Mükemmel, `!` Harika, `★` En İyi, `✓` Çok İyi, `●` İyi, `B` Kitap, `?!` Küçük Hata, `?` Basit Hata, `✗` Kaçırılan, `??` Kritik Hata
+  - Her iki oyuncu için **kaçırılan zorunlu matların** (`M#1`, `M#2`, `M#3`...) özeti, tıklanabilir atlama chipleri, koç kartında `M#X Kaçırıldı` rozeti ve PDF raporunda uyarı şeridi
 - **3.865 pozisyonluk ECO Açılış Kitabı** (Lichess CC0)
-- **Tıklanabilir Avantaj Grafiği (Eval Graph)** ve dikey **Eval Bar**
-- **Tahta üzeri rozetler ve oklar** (hata oku + yeşil en iyi hamle oku)
+- **Tıklanabilir Avantaj Grafiği (Eval Graph)**, dikey **Eval Bar**, köşe rozetleri ve hata/en iyi hamle okları
 - **Analizi İzle (Auto-play)** + "Kritik Anlarda Duraklat" + hız ayarı + Web Audio sesler + klavye kısayolları (`←`, `→`, `Space`, `F`)
 - **"En İyi Devamı Göster"** ve **"Cezalandırmayı Göster"** animasyonlu PV oynatma
-- **Gemini Koç** (`GEMINI_THINKING_LEVEL=low` varsayılan + `GEMINI_FALLBACK_MODEL=gemini-4-neon` otomatik yedek) ile maç özeti, kritik hamle yorumları ve hamleye özel soru-cevap (API anahtarı yoksa otomatik kural tabanlı taktik motoruna düşer)
-- **Kişiye Özel Resimli PDF Koç Raporu**: Hem Beyaz hem Siyah oyuncu için ayrı butonla vektörel SVG tahta diyagramları, faz bazlı performans tablosu, avantaj grafiği ve kişisel çalışma planı içeren A4 PDF indirme
-- **SQLite Önbellek** ve geçmiş analizler penceresi
+- **Çoklu Maç & Son 30 Maç Gelişim Raporu**:
+  - Checkbox ile **2–30 maç seçme** veya aktif filtreye göre **Son 30 maçı** tek tıkla tarama
+  - SQLite önbelleği sayesinde daha önce analiz edilmiş maçlar anında (`0 sn`) gelir; canlı ilerleme ve iptal desteği
+  - Doğruluk trendi grafiği (noktaya tıklayınca o maç açılır), Beyaz/Siyah, Açılış/Orta Oyun/Oyun Sonu faz performansı, açılış karnesi, tekrar eden taktik hata profili, kaçırılan mat dağılımı ve 4 haftalık kişisel çalışma programı
+- **Gemini Koç** (`GEMINI_MODEL=gemini-4-helium`, `GEMINI_FALLBACK_MODEL=gemini-4-neon`, `GEMINI_THINKING_LEVEL=low` varsayılan) ile maç özeti, kritik hamle yorumları ve hamleye özel soru-cevap (API anahtarı yoksa otomatik kural tabanlı taktik motoruna düşer)
+- **Kişiye Özel Resimli PDF Raporları**: Hem tekil maçta Beyaz/Siyah için ayrı koç PDF'i hem çoklu maç için vektörel SVG trend grafiği & tahta diyagramlı A4 Gelişim PDF'i
+- **SQLite Önbellek** ve geçmiş penceresinde **Tekil Maçlar / Gelişim Raporları** sekmeleri
