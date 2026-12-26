@@ -211,6 +211,7 @@ class BatchGamePoint(BaseModel):
 class OpeningAggregateStat(BaseModel):
     name: str
     eco: Optional[str] = None
+    side: Optional[Side] = None
     games: int
     wins: int
     draws: int
@@ -238,6 +239,31 @@ class PhaseAggregateStat(BaseModel):
     mistakes: int
     blunders: int
     brilliants: int
+    low_sample: bool = False
+
+
+class TimeManagementStat(BaseModel):
+    games_with_clock: int = 0
+    total_blunders_with_clock: int = 0
+    blunders_in_time_trouble: int = 0
+    blunder_time_trouble_pct: float = 0.0
+    impulsive_blunders: int = 0
+    impulsive_mistakes: int = 0
+    avg_move_time_sec: Optional[float] = None
+    low_time_threshold_sec: float = 120.0
+    impulsive_threshold_sec: float = 5.0
+
+
+class ConversionStat(BaseModel):
+    winning_positions_reached: int = 0
+    converted_wins: int = 0
+    conversion_rate: Optional[float] = None
+    losing_positions_faced: int = 0
+    saved_games: int = 0
+    resilience_rate: Optional[float] = None
+    avg_first_blunder_move: Optional[float] = None
+    first_blunder_games: int = 0
+    termination_breakdown: dict[str, int] = Field(default_factory=dict)
 
 
 class TacticProfileItem(BaseModel):
@@ -263,12 +289,16 @@ class BatchKeyMoment(BaseModel):
     best_move_to: Optional[str] = None
     pv_best_san: list[str] = Field(default_factory=list)
     pv_after_san: list[str] = Field(default_factory=list)
+    pv_after_uci: list[str] = Field(default_factory=list)
     eval_before_cp: Optional[int] = None
     mate_before: Optional[int] = None
     eval_after_cp: Optional[int] = None
     mate_after: Optional[int] = None
     win_pct_loss: float = 0.0
     missed_mate_in: Optional[int] = None
+    clock: Optional[str] = None
+    move_time_sec: Optional[float] = None
+    phase: Optional[str] = None
     explanation: LocalizedText
     coach_title: Optional[LocalizedText] = None
     coach_lesson: Optional[LocalizedText] = None
@@ -294,6 +324,7 @@ class BatchReport(BaseModel):
     losses: int
     win_rate: float
     avg_accuracy: float
+    median_accuracy: float = 0.0
     accuracy_delta: float  # second half avg - first half avg
     avg_estimated_elo: int
     avg_cp_loss: float
@@ -313,6 +344,8 @@ class BatchReport(BaseModel):
     openings_worst: list[OpeningAggregateStat] = Field(default_factory=list)
     all_openings: list[OpeningAggregateStat] = Field(default_factory=list)
     tactic_profile: list[TacticProfileItem] = Field(default_factory=list)
+    time_management: TimeManagementStat = Field(default_factory=TimeManagementStat)
+    conversion: ConversionStat = Field(default_factory=ConversionStat)
     key_moments: list[BatchKeyMoment] = Field(default_factory=list)
     coach: BatchCoachSummary
     coach_source: str = "rule"

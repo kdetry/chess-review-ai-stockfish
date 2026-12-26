@@ -220,6 +220,7 @@ export interface BatchGamePoint {
 export interface OpeningAggregateStat {
   name: string;
   eco?: string | null;
+  side?: Side | null;
   games: number;
   wins: number;
   draws: number;
@@ -247,6 +248,31 @@ export interface PhaseAggregateStat {
   mistakes: number;
   blunders: number;
   brilliants: number;
+  low_sample?: boolean;
+}
+
+export interface TimeManagementStat {
+  games_with_clock: number;
+  total_blunders_with_clock: number;
+  blunders_in_time_trouble: number;
+  blunder_time_trouble_pct: number;
+  impulsive_blunders: number;
+  impulsive_mistakes: number;
+  avg_move_time_sec?: number | null;
+  low_time_threshold_sec: number;
+  impulsive_threshold_sec: number;
+}
+
+export interface ConversionStat {
+  winning_positions_reached: number;
+  converted_wins: number;
+  conversion_rate?: number | null;
+  losing_positions_faced: number;
+  saved_games: number;
+  resilience_rate?: number | null;
+  avg_first_blunder_move?: number | null;
+  first_blunder_games: number;
+  termination_breakdown: Record<string, number>;
 }
 
 export interface TacticProfileItem {
@@ -272,12 +298,16 @@ export interface BatchKeyMoment {
   best_move_to?: string | null;
   pv_best_san: string[];
   pv_after_san: string[];
+  pv_after_uci?: string[];
   eval_before_cp?: number | null;
   mate_before?: number | null;
   eval_after_cp?: number | null;
   mate_after?: number | null;
   win_pct_loss: number;
   missed_mate_in?: number | null;
+  clock?: string | null;
+  move_time_sec?: number | null;
+  phase?: string | null;
   explanation: LocalizedText;
   coach_title?: LocalizedText | null;
   coach_lesson?: LocalizedText | null;
@@ -303,6 +333,7 @@ export interface BatchReport {
   losses: number;
   win_rate: number;
   avg_accuracy: number;
+  median_accuracy?: number;
   accuracy_delta: number;
   avg_estimated_elo: number;
   avg_cp_loss: number;
@@ -322,6 +353,8 @@ export interface BatchReport {
   openings_worst: OpeningAggregateStat[];
   all_openings: OpeningAggregateStat[];
   tactic_profile: TacticProfileItem[];
+  time_management?: TimeManagementStat;
+  conversion?: ConversionStat;
   key_moments: BatchKeyMoment[];
   coach: BatchCoachSummary;
   coach_source: string;

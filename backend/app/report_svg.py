@@ -29,6 +29,56 @@ CHESSCOM_BOARD_COLORS = {
 }
 
 
+def _dashed_arrow_svg_fragment(
+    uci_move: str,
+    flipped: bool,
+    color: str = "#8b2d86",
+    marker_id: str = "opp-reply-arrow",
+) -> str:
+    """Draw a crisp dashed arrow representing the opponent's punishing reply inside python-chess SVG."""
+    if not uci_move or len(uci_move) < 4:
+        return ""
+    try:
+        f_sq = chess.parse_square(uci_move[:2])
+        t_sq = chess.parse_square(uci_move[2:4])
+    except Exception:
+        return ""
+    if f_sq == t_sq:
+        return ""
+
+    margin = 15.0
+    sq_size = 45.0
+
+    def center(sq: chess.Square) -> tuple[float, float]:
+        fi = chess.square_file(sq)
+        ri = chess.square_rank(sq)
+        col = (7 - fi) if flipped else fi
+        row = ri if flipped else (7 - ri)
+        return margin + (col + 0.5) * sq_size, margin + (row + 0.5) * sq_size
+
+    x1, y1 = center(f_sq)
+    x2, y2 = center(t_sq)
+    dx, dy = x2 - x1, y2 - y1
+    dist = (dx * dx + dy * dy) ** 0.5
+    if dist < 1.0:
+        return ""
+    ux, uy = dx / dist, dy / dist
+    # Trim tip slightly so arrowhead sits cleanly on the target piece center
+    x1s, y1s = x1 + ux * 10.0, y1 + uy * 10.0
+    x2s, y2s = x2 - ux * 10.0, y2 - uy * 10.0
+
+    return (
+        f'<defs>'
+        f'<marker id="{marker_id}" markerWidth="5" markerHeight="5" refX="2.8" refY="2.5" orient="auto">'
+        f'<path d="M0,0 L5,2.5 L0,5 Z" fill="{color}" />'
+        f'</marker>'
+        f'</defs>'
+        f'<line x1="{x1s:.1f}" y1="{y1s:.1f}" x2="{x2s:.1f}" y2="{y2s:.1f}" '
+        f'stroke="{color}" stroke-width="5.2" stroke-linecap="round" '
+        f'stroke-dasharray="9 7" opacity="0.92" marker-end="url(#{marker_id})" />'
+    )
+
+
 def _badge_svg_fragment(to_square_name: str, flipped: bool, cls: Classification) -> str:
     """Place a crisp circular classification badge on the top-right corner of to_square inside python-chess SVG."""
     sq = chess.parse_square(to_square_name)
@@ -92,9 +142,15 @@ def render_move_board_svg(move: MoveAnalysis, perspective: Side, size: int = 230
         colors=CHESSCOM_BOARD_COLORS,
     )
 
-    # Inject classification badge right before closing </svg>
-    badge = _badge_svg_fragment(move.to_square, flipped, cls)
-    svg = re.sub(r"</svg>\s*$", f"{badge}</svg>", svg)
+    overlay = ""
+    if cls in ("mistake", "blunder") and move.pv_after_uci:
+        overlay += _dashed_arrow_svg_fragment(
+            move.pv_after_uci[0],
+            flipped,
+            marker_id=f"opp-{move.ply}",
+        )
+    overlay += _badge_svg_fragment(move.to_square, flipped, cls)
+    svg = re.sub(r"</svg>\s*$", f"{overlay}</svg>", svg)
     return svg
 
 

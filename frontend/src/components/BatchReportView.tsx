@@ -132,7 +132,7 @@ export const BatchReportView: React.FC<BatchReportViewProps> = ({
             {report.avg_accuracy.toFixed(1)}%
           </div>
           <div className="text-[10px] uppercase text-[#9c988f] font-semibold mt-0.5">
-            {t(lang, 'accuracy')}
+            {t(lang, 'accuracy')} • {t(lang, 'medianAcc')} {(report.median_accuracy ?? report.avg_accuracy).toFixed(1)}%
           </div>
         </div>
         <div className="bg-[#2b2925] border border-[#3a3731] rounded-xl p-3 text-center">
@@ -171,10 +171,12 @@ export const BatchReportView: React.FC<BatchReportViewProps> = ({
         </div>
         <div className="bg-[#2b2925] border border-[#3a3731] rounded-xl p-3 text-center">
           <div className="text-2xl font-extrabold font-mono text-[#fa412d]">
-            {report.total_blunders}
+            {report.conversion?.avg_first_blunder_move != null
+              ? `#${report.conversion.avg_first_blunder_move.toFixed(1)}`
+              : '—'}
           </div>
           <div className="text-[10px] uppercase text-[#9c988f] font-semibold mt-0.5">
-            {CLASSIFICATION_STYLES.blunder.label[lang]}
+            {t(lang, 'avgFirstBlunder')}
           </div>
         </div>
         <div className="bg-[#2b2925] border border-[#3a3731] rounded-xl p-3 text-center">
@@ -260,6 +262,17 @@ export const BatchReportView: React.FC<BatchReportViewProps> = ({
             strokeDasharray="5 3"
             strokeWidth={1.3}
           />
+          {report.median_accuracy != null && report.median_accuracy > 0 && (
+            <line
+              x1={padL}
+              x2={W - padR}
+              y1={yFor(report.median_accuracy)}
+              y2={yFor(report.median_accuracy)}
+              stroke="#5c8bb0"
+              strokeDasharray="2 3"
+              strokeWidth={1.3}
+            />
+          )}
           {areaD && <path d={areaD} fill="#81b64c" opacity={0.14} />}
           {lineD && <path d={lineD} fill="none" stroke="#81b64c" strokeWidth={2.2} />}
           {pts.map((g, i) => {
@@ -272,7 +285,7 @@ export const BatchReportView: React.FC<BatchReportViewProps> = ({
                 onClick={() => onOpenGame(g.game_id)}
               >
                 <title>
-                  #{g.index} vs {g.opponent} ({g.outcome}) — {g.accuracy.toFixed(1)}%
+                  #{g.index} vs {g.opponent}{g.opponent_rating ? ` (${g.opponent_rating})` : ''} • {g.outcome.toUpperCase()} • {g.accuracy.toFixed(1)}% • {g.blunders}??
                 </title>
                 <circle
                   cx={xFor(i)}
@@ -299,6 +312,107 @@ export const BatchReportView: React.FC<BatchReportViewProps> = ({
           })}
         </svg>
       </div>
+
+      {/* Time Management & Conversion / Resilience */}
+      {(report.time_management || report.conversion) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-[#2b2925] border border-[#3a3731] rounded-2xl p-4 space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#f7c631]">
+              ⏱ {t(lang, 'timeMgmtTitle')}
+            </h3>
+            {report.time_management && report.time_management.games_with_clock > 0 ? (
+              <div className="space-y-1.5 text-xs">
+                <div className="flex justify-between border-b border-[#34322d] pb-1">
+                  <span className="text-[#c5c1b8]">
+                    {t(lang, 'timeTroubleBlunders')} (&lt; {Math.round(report.time_management.low_time_threshold_sec)}s)
+                  </span>
+                  <span className="font-mono font-bold text-white">
+                    {report.time_management.blunders_in_time_trouble}/{report.time_management.total_blunders_with_clock}{' '}
+                    ({report.time_management.blunder_time_trouble_pct.toFixed(0)}%)
+                  </span>
+                </div>
+                <div className="flex justify-between border-b border-[#34322d] pb-1">
+                  <span className="text-[#c5c1b8]">
+                    {t(lang, 'impulsiveBlunders')} (&lt; {report.time_management.impulsive_threshold_sec}s)
+                  </span>
+                  <span className="font-mono font-bold text-[#fa412d]">
+                    {report.time_management.impulsive_blunders}
+                  </span>
+                </div>
+                <div className="flex justify-between border-b border-[#34322d] pb-1">
+                  <span className="text-[#c5c1b8]">
+                    {t(lang, 'impulsiveMistakes')} (&lt; {report.time_management.impulsive_threshold_sec}s)
+                  </span>
+                  <span className="font-mono font-bold text-[#e58f2a]">
+                    {report.time_management.impulsive_mistakes}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#c5c1b8]">{t(lang, 'avgMoveTime')}</span>
+                  <span className="font-mono font-bold text-white">
+                    {report.time_management.avg_move_time_sec != null
+                      ? `${report.time_management.avg_move_time_sec.toFixed(1)}s`
+                      : '—'}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="text-xs text-[#9c988f]">
+                {isTr ? 'Saat ([%clk]) verisi bulunamadı.' : 'No clock ([%clk]) data found.'}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-[#2b2925] border border-[#3a3731] rounded-2xl p-4 space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#26c2a3]">
+              🎯 {t(lang, 'conversionTitle')}
+            </h3>
+            {report.conversion && (
+              <div className="space-y-1.5 text-xs">
+                <div className="flex justify-between border-b border-[#34322d] pb-1">
+                  <span className="text-[#c5c1b8]">{t(lang, 'winConversion')}</span>
+                  <span className="font-mono font-bold text-[#9ee05e]">
+                    {report.conversion.conversion_rate != null
+                      ? `${report.conversion.conversion_rate.toFixed(0)}% (${report.conversion.converted_wins}/${report.conversion.winning_positions_reached})`
+                      : '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between border-b border-[#34322d] pb-1">
+                  <span className="text-[#c5c1b8]">{t(lang, 'resilienceLabel')}</span>
+                  <span className="font-mono font-bold text-[#5c8bb0]">
+                    {report.conversion.resilience_rate != null
+                      ? `${report.conversion.resilience_rate.toFixed(0)}% (${report.conversion.saved_games}/${report.conversion.losing_positions_faced})`
+                      : '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between border-b border-[#34322d] pb-1">
+                  <span className="text-[#c5c1b8]">{t(lang, 'avgFirstBlunder')}</span>
+                  <span className="font-mono font-bold text-[#fa412d]">
+                    {report.conversion.avg_first_blunder_move != null
+                      ? `#${report.conversion.avg_first_blunder_move.toFixed(1)}`
+                      : '—'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {Object.entries(report.conversion.termination_breakdown || {}).map(([k, v]) => (
+                    <span
+                      key={k}
+                      className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#21201d] border border-[#3a3731] text-[#d6d3c9]"
+                    >
+                      {(isTr
+                        ? { checkmate: 'Mat', resignation: 'Terk', timeout: 'Süre', draw: 'Berabere', other: 'Diğer' }
+                        : { checkmate: 'Mate', resignation: 'Resign', timeout: 'Timeout', draw: 'Draw', other: 'Other' })[
+                        k as 'checkmate' | 'resignation' | 'timeout' | 'draw' | 'other'
+                      ] || k}
+                      : <strong>{v}</strong>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Strengths & Habits */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -337,8 +451,13 @@ export const BatchReportView: React.FC<BatchReportViewProps> = ({
             {report.by_phase.map((p) => (
               <div key={p.phase} className="space-y-1">
                 <div className="flex justify-between text-xs">
-                  <span className="font-semibold text-white">
+                  <span className="font-semibold text-white flex items-center gap-1.5">
                     {PHASE_LABELS[lang][p.phase]}
+                    {p.low_sample && p.total_moves > 0 && (
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#4a3c19] text-[#f7c631]">
+                        {t(lang, 'lowSample')}
+                      </span>
+                    )}
                   </span>
                   <span className="font-mono text-[#c9c5bc]">
                     {p.total_moves > 0 ? `${p.avg_accuracy.toFixed(1)}%` : '—'}{' '}
@@ -445,13 +564,24 @@ export const BatchReportView: React.FC<BatchReportViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#34322d]">
-              {report.all_openings.slice(0, 10).map((o) => (
-                <tr key={o.name} className="hover:bg-[#32302b]">
+              {report.all_openings.slice(0, 10).map((o, idx) => (
+                <tr key={`${o.side || 'u'}-${o.name}-${idx}`} className="hover:bg-[#32302b]">
                   <td className="py-2 pr-3 font-medium text-white">
-                    {o.eco && (
-                      <span className="text-[#c9a676] font-mono mr-1.5">{o.eco}</span>
-                    )}
-                    {o.name}
+                    <span className="inline-flex items-center gap-1.5">
+                      {o.side && (
+                        <span
+                          className={`w-2.5 h-2.5 rounded-sm border shrink-0 ${
+                            o.side === 'white'
+                              ? 'bg-[#f0ede6] border-[#c2bfb6]'
+                              : 'bg-[#181715] border-[#66635c]'
+                          }`}
+                        />
+                      )}
+                      {o.eco && (
+                        <span className="text-[#c9a676] font-mono">{o.eco}</span>
+                      )}
+                      <span>{o.name}</span>
+                    </span>
                   </td>
                   <td className="py-2 text-center font-mono text-[#c9c5bc]">{o.games}</td>
                   <td className="py-2 text-center font-mono text-[#c9c5bc]">
@@ -528,10 +658,23 @@ export const BatchReportView: React.FC<BatchReportViewProps> = ({
                     </div>
                     <ArrowUpRight className="w-3.5 h-3.5 text-[#81b64c] shrink-0" />
                   </div>
-                  <div className="text-[10px] text-[#9c988f] font-mono">
-                    vs {m.opponent} ({m.date}) •{' '}
-                    {formatEval(m.eval_before_cp, m.mate_before)} →{' '}
-                    {formatEval(m.eval_after_cp, m.mate_after)}
+                  <div className="text-[10px] text-[#9c988f] font-mono flex flex-wrap items-center gap-1.5">
+                    <span>
+                      vs {m.opponent} ({m.date}) •{' '}
+                      {formatEval(m.eval_before_cp, m.mate_before)} →{' '}
+                      {formatEval(m.eval_after_cp, m.mate_after)}
+                    </span>
+                    {m.phase && (
+                      <span className="px-1.5 py-0.5 rounded bg-[#2d2b26] text-[#c9c5bc] font-sans">
+                        {PHASE_LABELS[lang][m.phase] || m.phase}
+                      </span>
+                    )}
+                    {m.clock && (
+                      <span className="px-1.5 py-0.5 rounded bg-[#2d2b26] text-[#f7c631]">
+                        ⏱ {m.clock}
+                        {m.move_time_sec != null ? ` (${m.move_time_sec.toFixed(1)}s)` : ''}
+                      </span>
+                    )}
                   </div>
                   <div className="text-[11px] text-[#dcd9d1] line-clamp-2">
                     {m.explanation[lang]}
