@@ -491,6 +491,11 @@ def render_batch_report_html(report: BatchReport, lang: Lang) -> str:
           </div>
         </div>"""
 
+    coach_badge_html = (
+        f'<span class="coach-pill">✦ {_esc(report.coach_source.upper())}</span>'
+        if report.gemini_used
+        else f'<span class="coach-pill rule">{_esc("TAKTİK MOTORU" if is_tr else "TACTIC ENGINE")}</span>'
+    )
     return f"""<!doctype html>
 <html lang="{lang}">
 <head>
@@ -525,7 +530,9 @@ def render_batch_report_html(report: BatchReport, lang: Lang) -> str:
       font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
       color: #2c3820; border-bottom: 2px solid #81b64c; padding-bottom: 2px; margin: 0 0 7px 0;
     }}
-    .exec-box {{ background: #f6f8f2; border: 1px solid #d7e4c5; border-radius: 8px; padding: 9px 11px; font-size: 10.5px; }}
+    .exec-box {{ background: #f6f8f2; border: 1px solid #d7e4c5; border-left: 4px solid #26c2a3; border-radius: 8px; padding: 10px 12px; font-size: 10.6px; line-height: 1.5; }}
+    .coach-pill {{ display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 7.8px; font-weight: 800; letter-spacing: 0.4px; background: #1d423b; color: #7ef0da; vertical-align: middle; }}
+    .coach-pill.rule {{ background: #e8e5dc; color: #54514a; }}
     .mm-banner {{
       background: #fdf0ee; border: 1px solid #f0bfb8; border-left: 4px solid #ca3431;
       border-radius: 7px; padding: 6px 10px; margin-bottom: 10px; color: #8c1e1b; font-size: 10px;
@@ -584,7 +591,11 @@ def render_batch_report_html(report: BatchReport, lang: Lang) -> str:
   <!-- PAGE 1: Executive Overview, Trend, Phases, Color & Openings -->
   <div class="hero">
     <div>
-      <div class="hero-tag">Chess Review Studio • {'Çoklu Maç Gelişim Raporu' if is_tr else 'Multi-Game Progress Report'}</div>
+      <div class="hero-tag">
+        {'✦ ' + _esc(report.coach_source.upper()) if report.gemini_used else 'CHESS REVIEW STUDIO'}
+        • {report.game_count} {'MAÇ' if is_tr else 'GAMES'}
+        {f'• {_esc(report.filter_time_class.upper())}' if report.filter_time_class != 'all' else ''}
+      </div>
       <h1>{_esc(getattr(report.coach.headline, lang))}</h1>
       <div class="hero-meta">
         <strong>{_esc(report.username)}</strong> &nbsp;•&nbsp; {report.game_count} {'maç' if is_tr else 'games'}
@@ -609,7 +620,7 @@ def render_batch_report_html(report: BatchReport, lang: Lang) -> str:
   {mm_banner}
 
   <div class="section">
-    <h2 class="section-title">{'Genel Gelişim Değerlendirmesi' if is_tr else 'Overall Coaching Assessment'}</h2>
+    <h2 class="section-title">{'Genel Gelişim Değerlendirmesi' if is_tr else 'Overall Coaching Assessment'} {coach_badge_html}</h2>
     <div class="exec-box">{_esc(getattr(report.coach.executive_summary, lang))}</div>
   </div>
 

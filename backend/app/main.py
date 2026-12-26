@@ -394,7 +394,8 @@ async def generate_batch_pdf(req: BatchPdfRequest) -> Response:
         raise HTTPException(status_code=404, detail="Batch report not found.")
     report = BatchReport.model_validate_json(raw)
     lang = normalize_lang(req.lang or s.default_lang)
-    cache_key = f"{report.batch_id}:{lang}"
+    # Include created_at and template version so re-analyzed reports never serve stale cached PDFs
+    cache_key = f"{report.batch_id}:{lang}:v5:{report.created_at}"
     filename = f"chess-progress-{_safe_filename(report.username)}-{report.game_count}g-{lang}.pdf"
 
     if not req.force_refresh:

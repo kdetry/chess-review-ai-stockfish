@@ -180,6 +180,11 @@ class ReviewCache:
                 """,
                 (batch_id, username, game_count, filter_time_class, avg_accuracy, win_rate, payload, created_at),
             )
+            # Invalidate any previously rendered PDFs for this batch so fresh Gemini commentary always shows up
+            conn.execute(
+                "DELETE FROM batch_pdfs WHERE cache_key LIKE ?",
+                (f"{batch_id}:%",),
+            )
             conn.commit()
 
     def get_batch_report(self, batch_id: str) -> Optional[str]:
