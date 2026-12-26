@@ -25,6 +25,17 @@ function squareToPercent(sq: string, orientation: Side): { left: number; top: nu
   };
 }
 
+function squareCenterPercent(sq: string, orientation: Side): { x: number; y: number } {
+  const file = sq.charCodeAt(0) - 97;
+  const rank = parseInt(sq[1], 10) - 1;
+  const col = orientation === 'white' ? file : 7 - file;
+  const row = orientation === 'white' ? 7 - rank : rank;
+  return {
+    x: ((col + 0.5) / 8) * 100,
+    y: ((row + 0.5) / 8) * 100,
+  };
+}
+
 export const ChessBoardView: React.FC<ChessBoardViewProps> = ({
   fen,
   orientation,
@@ -108,6 +119,32 @@ export const ChessBoardView: React.FC<ChessBoardViewProps> = ({
     ? CLASSIFICATION_STYLES[currentMove.classification]
     : null;
 
+  const oppReplyArrow = useMemo(() => {
+    if (previewMoveUci || !currentMove) return null;
+    if (currentMove.classification !== 'mistake' && currentMove.classification !== 'blunder') {
+      return null;
+    }
+    const uci = currentMove.pv_after_uci?.[0];
+    if (!uci || uci.length < 4) return null;
+    const fromSq = uci.slice(0, 2);
+    const toSq = uci.slice(2, 4);
+    if (fromSq === toSq) return null;
+    const p1 = squareCenterPercent(fromSq, orientation);
+    const p2 = squareCenterPercent(toSq, orientation);
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.5) return null;
+    const ux = dx / dist;
+    const uy = dy / dist;
+    return {
+      x1: p1.x + ux * 2.5,
+      y1: p1.y + uy * 2.5,
+      x2: p2.x - ux * 2.8,
+      y2: p2.y - uy * 2.8,
+    };
+  }, [currentMove, orientation, previewMoveUci]);
+
   return (
     <div className="relative w-full aspect-square rounded-md overflow-hidden shadow-2xl shadow-black/50 border border-[#3a3731]">
       <Chessboard
@@ -122,6 +159,38 @@ export const ChessBoardView: React.FC<ChessBoardViewProps> = ({
         customArrows={customArrows}
         customArrowColor="#81b64c"
       />
+
+      {oppReplyArrow && (
+        <svg
+          viewBox="0 0 100 100"
+          className="pointer-events-none absolute inset-0 w-full h-full z-10"
+        >
+          <defs>
+            <marker
+              id="live-opp-reply"
+              markerWidth="4.2"
+              markerHeight="4.2"
+              refX="2.5"
+              refY="2.1"
+              orient="auto"
+            >
+              <path d="M0,0 L4.2,2.1 L0,4.2 Z" fill="#9b3596" />
+            </marker>
+          </defs>
+          <line
+            x1={oppReplyArrow.x1}
+            y1={oppReplyArrow.y1}
+            x2={oppReplyArrow.x2}
+            y2={oppReplyArrow.y2}
+            stroke="#9b3596"
+            strokeWidth="1.25"
+            strokeLinecap="round"
+            strokeDasharray="2.3 1.7"
+            opacity="0.92"
+            markerEnd="url(#live-opp-reply)"
+          />
+        </svg>
+      )}
 
       {badgePos && clsStyle && currentMove && (
         <div

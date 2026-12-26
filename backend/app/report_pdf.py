@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Optional
 
 from .models import Classification, GameReview, Lang, MoveAnalysis, Side
-from .report_content import PhaseStat, PlayerReportAI
+from .report_content import PhaseStat, PlayerReportAI, _piece_count
 from .report_svg import (
     CLASSIFICATION_META,
     render_eval_graph_svg,
@@ -178,6 +178,17 @@ def render_report_html(
             if missed_mate_fact
             else ""
         )
+        phase_key = (
+            "opening"
+            if m.classification == "book" or m.move_number <= 10
+            else "endgame"
+            if _piece_count(m.fen_before) <= 10
+            else "middlegame"
+        )
+        ctx_parts = [phase_labels[phase_key]]
+        if m.clock:
+            ctx_parts.append(f"⏱ {m.clock}")
+        ctx_html = f' &nbsp;•&nbsp; {_esc(" • ".join(ctx_parts))}'
         move_cards_html += f"""
         <div class="moment-card" style="border-left: 5px solid {meta['bg']};">
           <div class="board-col">{board_svg}</div>
@@ -191,7 +202,7 @@ def render_report_html(
                   {mm_card_badge}
                 </div>
                 <div class="moment-eval">
-                  <span class="mono">{eval_txt}</span> {win_drop_badge}
+                  <span class="mono">{eval_txt}</span> {win_drop_badge}{ctx_html}
                 </div>
               </div>
             </div>
@@ -513,6 +524,7 @@ def render_report_html(
       align-items: center;
     }}
     .lg-dot {{ display: inline-block; width: 10px; height: 4px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }}
+    .lg-dash {{ display: inline-block; width: 12px; height: 0; border-top: 2px dashed #8b2d86; margin-right: 4px; vertical-align: middle; }}
     .mm-banner {{
       background: #fdf0ee;
       border: 1px solid #f0bfb8;
@@ -634,15 +646,16 @@ def render_report_html(
 
   <div class="page-break"></div>
 
-  <div class="section">
+  <div style="margin-bottom:12px;">
     <h2 class="section-title">
       {'Kritik Anlar ve Görsel Tahta Analizi' if is_tr else 'Key Moments & Board Diagrams'}
       ({len(selected_moves)})
     </h2>
     <div class="legend" style="margin-bottom:8px;">
-      <span><span class="lg-dot" style="background:#ca3431"></span>{'Oynanan hatalı hamle oku' if is_tr else 'Played mistake/blunder arrow'}</span>
-      <span><span class="lg-dot" style="background:#69a32f"></span>{'Stockfish en iyi hamle oku' if is_tr else 'Stockfish best move arrow'}</span>
-      <span>• {'Tahtalar oyuncu perspektifinden gösterilmiştir.' if is_tr else 'Boards are oriented from the player’s perspective.'}</span>
+      <span><span class="lg-dot" style="background:#ca3431"></span>{'Oynanan hatalı hamle' if is_tr else 'Played mistake/blunder'}</span>
+      <span><span class="lg-dot" style="background:#69a32f"></span>{'En iyi hamle (Stockfish)' if is_tr else 'Best move (Stockfish)'}</span>
+      <span><span class="lg-dash"></span>{'Rakibin cezalandıran cevabı' if is_tr else 'Opponent punishing reply'}</span>
+      <span>• {'Oyuncu perspektifinden' if is_tr else 'Player perspective'}</span>
     </div>
     {move_cards_html}
   </div>
