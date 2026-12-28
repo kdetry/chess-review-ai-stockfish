@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 
+from .batch_aggregator import hydrate_batch_game_points
 from .batch_analyzer import run_batch_analysis
 from .batch_report import render_batch_report_html
 from .cache import ReviewCache, compute_game_id
@@ -383,7 +384,19 @@ def get_batch_report(batch_id: str) -> BatchReport:
     raw = cache.get_batch_report(batch_id)
     if not raw:
         raise HTTPException(status_code=404, detail="Batch report not found.")
-    return BatchReport.model_validate_json(raw)
+    report = BatchReport.model_validate_json(raw)
+    if hydrate_batch_game_points(report, cache):
+        cache.put_batch_report(
+            batch_id=report.batch_id,
+            username=report.username,
+            game_count=report.game_count,
+            filter_time_class=report.filter_time_class,
+            avg_accuracy=report.avg_accuracy,
+            win_rate=report.win_rate,
+            payload=report.model_dump_json(),
+            created_at=report.created_at,
+        )
+    return report
 
 
 @app.post("/api/batch/report/pdf")
@@ -393,9 +406,20 @@ async def generate_batch_pdf(req: BatchPdfRequest) -> Response:
     if not raw:
         raise HTTPException(status_code=404, detail="Batch report not found.")
     report = BatchReport.model_validate_json(raw)
+    if hydrate_batch_game_points(report, cache):
+        cache.put_batch_report(
+            batch_id=report.batch_id,
+            username=report.username,
+            game_count=report.game_count,
+            filter_time_class=report.filter_time_class,
+            avg_accuracy=report.avg_accuracy,
+            win_rate=report.win_rate,
+            payload=report.model_dump_json(),
+            created_at=report.created_at,
+        )
     lang = normalize_lang(req.lang or s.default_lang)
     # Include created_at and template version so re-analyzed reports never serve stale cached PDFs
-    cache_key = f"{report.batch_id}:{lang}:v5:{report.created_at}"
+    cache_key = f"{report.batch_id}:{lang}:v6:{report.created_at}"
     filename = f"chess-progress-{_safe_filename(report.username)}-{report.game_count}g-{lang}.pdf"
 
     if not req.force_refresh:

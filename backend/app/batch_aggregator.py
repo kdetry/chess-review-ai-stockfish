@@ -6,6 +6,8 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
+import chess
+
 from .models import (
     BatchCoachSummary,
     BatchGameInput,
@@ -24,6 +26,7 @@ from .models import (
     TimeManagementStat,
 )
 from .report_content import _piece_count, compute_phase_stats
+from .tactics import material_diff
 
 MIN_PHASE_SAMPLE_MOVES = 50
 
@@ -109,6 +112,49 @@ def _classify_termination(term: str, outcome: str) -> str:
     if outcome == "draw" or any(k in low for k in ("drawn", "draw", "stalemate", "repetition", "insufficient", "agreement", "50-move")):
         return "draw"
     return "other"
+
+
+def _extract_final_game_metrics(review: GameReview, side: Side) -> tuple[int, Optional[int], Optional[int], Optional[int]]:
+    """Return (move_count, final_material_diff, final_eval_cp, final_mate) from user's perspective."""
+    if not review.moves:
+        return 0, None, None, None
+    last = review.moves[-1]
+    move_count = last.move_number
+    try:
+        board = chess.Board(last.fen_after)
+        color = chess.WHITE if side == "white" else chess.BLACK
+        mat_diff = material_diff(board, color)
+    except Exception:
+        mat_diff = None
+    sign = 1 if side == "white" else -1
+    f_cp = (last.eval_after_cp * sign) if last.eval_after_cp is not None else None
+    f_mate = (last.mate_after * sign) if last.mate_after is not None else None
+    return move_count, mat_diff, f_cp, f_mate
+
+
+def hydrate_batch_game_points(report: BatchReport, cache) -> bool:
+    """Backfill move_count & final_material_diff for older cached batch reports from reviews cache."""
+    updated = False
+    for gp in report.game_points:
+        if gp.move_count > 0 and gp.final_material_diff is not None:
+            continue
+        rev = cache.get(gp.game_id)
+        if rev is None:
+            continue
+        mc, mat_diff, f_cp, f_mate = _extract_final_game_metrics(rev, gp.color)
+        if gp.move_count == 0 and mc > 0:
+            gp.move_count = mc
+            updated = True
+        if gp.final_material_diff is None and mat_diff is not None:
+            gp.final_material_diff = mat_diff
+            updated = True
+        if gp.final_eval_cp is None and f_cp is not None:
+            gp.final_eval_cp = f_cp
+            updated = True
+        if gp.final_mate is None and f_mate is not None:
+            gp.final_mate = f_mate
+            updated = True
+    return updated
 
 
 def _eval_for_side_cp(cp_white: Optional[int], mate_white: Optional[int], side: Side) -> float:
@@ -466,6 +512,8 @@ def aggregate_batch(
             bucket = f"M#{mm.mate_in}" if mm.mate_in <= 4 else "M#5+"
             missed_mate_breakdown[bucket] += 1
 
+        move_count, final_mat_diff, final_eval_cp, final_mate = _extract_final_game_metrics(review, side)
+
         gp = BatchGamePoint(
             index=idx,
             game_id=review.game_id,
@@ -482,6 +530,10 @@ def aggregate_batch(
             avg_cp_loss=summary.avg_cp_loss,
             opening_eco=review.metadata.opening_eco,
             opening_name=review.metadata.opening_name,
+            move_count=move_count,
+            final_material_diff=final_mat_diff,
+            final_eval_cp=final_eval_cp,
+            final_mate=final_mate,
             brilliants=counts.get("brilliant", 0),
             greats=counts.get("great", 0),
             inaccuracies=counts.get("inaccuracy", 0),

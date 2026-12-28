@@ -199,6 +199,10 @@ class BatchGamePoint(BaseModel):
     avg_cp_loss: float
     opening_eco: Optional[str] = None
     opening_name: Optional[str] = None
+    move_count: int = 0
+    final_material_diff: Optional[int] = None  # From user's perspective (+ ahead, - behind)
+    final_eval_cp: Optional[int] = None  # From user's perspective
+    final_mate: Optional[int] = None  # From user's perspective
     brilliants: int = 0
     greats: int = 0
     inaccuracies: int = 0

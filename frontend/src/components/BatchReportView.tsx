@@ -687,35 +687,87 @@ export const BatchReportView: React.FC<BatchReportViewProps> = ({
       )}
 
       {/* Included Games List */}
-      <div className="bg-[#2b2925] border border-[#3a3731] rounded-2xl p-4 space-y-2">
+      <div className="bg-[#2b2925] border border-[#3a3731] rounded-2xl p-4 space-y-2.5">
         <h3 className="text-xs font-bold uppercase tracking-wider text-[#b9b5ac]">
           {t(lang, 'batchIncludedGames')} ({pts.length})
         </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-          {[...pts].reverse().map((g) => (
-            <button
-              key={g.game_id}
-              onClick={() => onOpenGame(g.game_id)}
-              className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[#21201d] hover:bg-[#312f2a] border border-[#35332e] text-left transition"
-            >
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-white truncate">
-                  #{g.index} vs {g.opponent}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {[...pts].reverse().map((g) => {
+            const colorLabel = g.color === 'white' ? t(lang, 'white') : t(lang, 'black');
+            const outCls =
+              g.outcome === 'win'
+                ? 'bg-[#81b64c]/20 text-[#9ee05e] border-[#81b64c]/40'
+                : g.outcome === 'loss'
+                ? 'bg-[#fa412d]/15 text-[#ff8b7d] border-[#fa412d]/40'
+                : 'bg-[#6e6a63]/20 text-[#d0ccc3] border-[#6e6a63]/40';
+            const md = g.final_material_diff;
+            const mdCls =
+              md == null || md === 0
+                ? 'bg-[#35332d] text-[#c5c1b8]'
+                : md > 0
+                ? 'bg-[#81b64c]/20 text-[#9ee05e]'
+                : 'bg-[#fa412d]/20 text-[#ff9d92]';
+            const mdText =
+              md == null
+                ? '—'
+                : `${md > 0 ? '+' : ''}${md} ${isTr ? 'puan' : 'pts'}`;
+            return (
+              <button
+                key={g.game_id}
+                onClick={() => onOpenGame(g.game_id)}
+                className="flex flex-col gap-1.5 p-3 rounded-xl bg-[#21201d] hover:bg-[#2f2d28] border border-[#35332e] hover:border-[#81b64c]/50 text-left transition"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-white truncate">
+                    #{g.index} vs {g.opponent}
+                  </span>
+                  <span className="text-xs font-extrabold font-mono text-[#9ee05e] shrink-0">
+                    {g.accuracy.toFixed(1)}%
+                  </span>
                 </div>
-                <div className="text-[10px] text-[#9c988f] font-mono truncate">
-                  {g.date} • {g.time_class} • {g.outcome.toUpperCase()}
+
+                <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                  <span className="flex items-center gap-1.5 text-[#c9c5bc] min-w-0 truncate">
+                    <span
+                      className={`w-2.5 h-2.5 rounded-sm border shrink-0 ${
+                        g.color === 'white'
+                          ? 'bg-[#f0ede6] border-[#c2bfb6]'
+                          : 'bg-[#181715] border-[#66635c]'
+                      }`}
+                    />
+                    <span>{colorLabel}</span>
+                    <span>•</span>
+                    <span className="font-mono">
+                      {g.move_count && g.move_count > 0
+                        ? `${g.move_count} ${t(lang, 'movesCount')}`
+                        : '—'}
+                    </span>
+                    <span>•</span>
+                    <span className={`px-1.5 py-0.5 rounded border font-bold text-[9.5px] leading-none ${outCls}`}>
+                      {g.outcome.toUpperCase()}
+                    </span>
+                  </span>
+                  <span className="text-[10.5px] text-[#ff9d92] font-mono shrink-0">
+                    {g.blunders}??
+                  </span>
                 </div>
-              </div>
-              <div className="text-right shrink-0">
-                <div className="text-xs font-extrabold font-mono text-[#9ee05e]">
-                  {g.accuracy.toFixed(1)}%
+
+                <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                  <span className="text-[#c9a676] truncate">
+                    {g.opening_eco ? `${g.opening_eco} ` : ''}
+                    {g.opening_name || (isTr ? 'Standart' : 'Standard')}
+                  </span>
+                  <span className={`font-mono font-bold text-[10px] px-1.5 py-0.5 rounded shrink-0 ${mdCls}`}>
+                    {mdText}
+                  </span>
                 </div>
-                <div className="text-[10px] text-[#ff9d92] font-mono">
-                  {g.blunders}??
+
+                <div className="text-[10px] text-[#8e8a81] font-mono">
+                  {g.date} • {g.time_class}
                 </div>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

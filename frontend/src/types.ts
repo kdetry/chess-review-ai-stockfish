@@ -208,6 +208,10 @@ export interface BatchGamePoint {
   avg_cp_loss: number;
   opening_eco?: string | null;
   opening_name?: string | null;
+  move_count?: number;
+  final_material_diff?: number | null;
+  final_eval_cp?: number | null;
+  final_mate?: number | null;
   brilliants: number;
   greats: number;
   inaccuracies: number;

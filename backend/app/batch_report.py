@@ -430,6 +430,45 @@ def render_batch_report_html(report: BatchReport, lang: Lang) -> str:
         for i, item in enumerate(report.coach.study_plan.get(lang, []))
     )
 
+    # Analyzed games grid cards (newest -> oldest, matching the UI)
+    games_cards_html = ""
+    for g in reversed(report.game_points):
+        outcome_cls = "win" if g.outcome == "win" else "loss" if g.outcome == "loss" else "draw"
+        outcome_txt = g.outcome.upper()
+        color_lbl = ("Beyaz" if g.color == "white" else "Siyah") if is_tr else ("White" if g.color == "white" else "Black")
+        moves_txt = f"{g.move_count} {'hamle' if is_tr else 'moves'}" if g.move_count > 0 else "—"
+        if g.final_material_diff is not None:
+            md = g.final_material_diff
+            md_cls = "pos" if md > 0 else "neg" if md < 0 else "eq"
+            md_sign = "+" if md > 0 else ""
+            md_txt = f"{md_sign}{md} {'puan' if is_tr else 'pts'}"
+        else:
+            md_cls = "eq"
+            md_txt = "—"
+        op_parts = []
+        if g.opening_eco:
+            op_parts.append(f"<strong>{_esc(g.opening_eco)}</strong>")
+        if g.opening_name:
+            op_parts.append(_esc(g.opening_name))
+        opening_html = " ".join(op_parts) if op_parts else ("Standart" if is_tr else "Standard")
+        games_cards_html += (
+            f'<div class="gm-card gm-{outcome_cls}">'
+            f'<div class="gm-top">'
+            f'<span class="gm-title">#{g.index} vs {_esc(g.opponent)}</span>'
+            f'<span class="gm-acc">{g.accuracy:.1f}%</span>'
+            f"</div>"
+            f'<div class="gm-mid">'
+            f'<span class="gm-meta">{color_dot(g.color)}{_esc(color_lbl)} • {_esc(moves_txt)} • <span class="gm-out out-{outcome_cls}">{outcome_txt}</span></span>'
+            f'<span class="gm-bl">{g.blunders}??</span>'
+            f"</div>"
+            f'<div class="gm-bot">'
+            f'<span class="gm-open">{opening_html}</span>'
+            f'<span class="gm-mat mat-{md_cls}">{md_txt}</span>'
+            f"</div>"
+            f'<div class="gm-date">{_esc(g.date)} • {_esc(g.time_class)}</div>'
+            f"</div>"
+        )
+
     moments_html = ""
     for idx, m in enumerate(report.key_moments):
         meta = CLASSIFICATION_META[m.classification]
@@ -585,6 +624,31 @@ def render_batch_report_html(report: BatchReport, lang: Lang) -> str:
     .legend {{ font-size: 8.6px; color: #6b6860; margin-top: 3px; display: flex; flex-wrap: wrap; gap: 11px; }}
     .lg-dot {{ display: inline-block; width: 8px; height: 8px; border-radius: 999px; margin-right: 4px; vertical-align: middle; }}
     .lg-dash {{ display: inline-block; width: 12px; height: 0; border-top: 2px dashed #8b2d86; margin-right: 4px; vertical-align: middle; }}
+    .gm-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }}
+    .gm-card {{
+      background: #f8f7f3; border: 1px solid #dfdcd3; border-left: 3px solid #9b968c;
+      border-radius: 7px; padding: 5px 7px; break-inside: avoid; font-size: 8.6px; line-height: 1.32;
+    }}
+    .gm-card.gm-win {{ border-left-color: #4f8c26; }}
+    .gm-card.gm-loss {{ border-left-color: #ca3431; }}
+    .gm-card.gm-draw {{ border-left-color: #7d7971; }}
+    .gm-top {{ display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 2px; }}
+    .gm-title {{ font-weight: 800; color: #1f201d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+    .gm-acc {{ font-family: ui-monospace, monospace; font-weight: 800; color: #4f7a24; flex-shrink: 0; }}
+    .gm-mid {{ display: flex; justify-content: space-between; align-items: center; gap: 4px; color: #4e4b45; margin-bottom: 2px; }}
+    .gm-meta {{ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+    .gm-bl {{ font-family: ui-monospace, monospace; font-weight: 700; color: #b8291d; flex-shrink: 0; }}
+    .gm-out {{ font-weight: 800; font-size: 7.8px; padding: 0 3px; border-radius: 3px; }}
+    .out-win {{ background: #e3f2d3; color: #366316; }}
+    .out-loss {{ background: #fbe1de; color: #9b1f1c; }}
+    .out-draw {{ background: #ebe9e2; color: #54514a; }}
+    .gm-bot {{ display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 1px; }}
+    .gm-open {{ color: #6b5335; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 8px; }}
+    .gm-mat {{ font-family: ui-monospace, monospace; font-weight: 800; font-size: 8px; padding: 0 4px; border-radius: 3px; flex-shrink: 0; }}
+    .mat-pos {{ background: #e3f2d3; color: #366316; }}
+    .mat-neg {{ background: #fbe1de; color: #9b1f1c; }}
+    .mat-eq {{ background: #ebe9e2; color: #54514a; }}
+    .gm-date {{ color: #87837b; font-size: 7.6px; font-family: ui-monospace, monospace; }}
   </style>
 </head>
 <body>
@@ -715,6 +779,16 @@ def render_batch_report_html(report: BatchReport, lang: Lang) -> str:
       <span><span class="lg-dash"></span>{'Rakibin cezalandıran cevabı' if is_tr else 'Opponent punishing reply'}</span>
     </div>
     {moments_html}
+  </div>
+
+  <!-- ANALYZED GAMES LIST -->
+  <div class="page-break"></div>
+  <div style="margin-bottom:10px;">
+    <h2 class="section-title">{'Analiz Edilen Maçlar' if is_tr else 'Analyzed Games'} ({len(report.game_points)})</h2>
+    <div class="legend" style="margin-bottom:6px;">
+      <span>• {'Renk, hamle sayısı, sonuç (WIN/LOSS/DRAW), bitiş materyal puan farkı (+/- puan) ve açılış bilgisi.' if is_tr else 'Color, total moves, outcome (WIN/LOSS/DRAW), final material balance (+/- pts), and opening.'}</span>
+    </div>
+    <div class="gm-grid">{games_cards_html}</div>
   </div>
 
   <div class="footer">
