@@ -55,13 +55,21 @@ Tarayıcıda `http://localhost:5173` adresini açın (veya kök dizinden tek kom
   - `!!` Mükemmel, `!` Harika, `★` En İyi, `✓` Çok İyi, `●` İyi, `B` Kitap, `?!` Küçük Hata, `?` Basit Hata, `✗` Kaçırılan, `??` Kritik Hata
   - Her iki oyuncu için **kaçırılan zorunlu matların** (`M#1`, `M#2`, `M#3`...) özeti, tıklanabilir atlama chipleri, koç kartında `M#X Kaçırıldı` rozeti ve PDF raporunda uyarı şeridi
 - **3.865 pozisyonluk ECO Açılış Kitabı** (Lichess CC0)
-- **Tıklanabilir Avantaj Grafiği (Eval Graph)**, dikey **Eval Bar**, köşe rozetleri ve hata/en iyi hamle okları
+- **Tıklanabilir Avantaj Grafiği (Eval Graph)**, dikey **Eval Bar**, köşe rozetleri, hata/en iyi hamle okları ve `mistake`/`blunder` anlarında **mor kesikli rakip cevap oku**
 - **Analizi İzle (Auto-play)** + "Kritik Anlarda Duraklat" + hız ayarı + Web Audio sesler + klavye kısayolları (`←`, `→`, `Space`, `F`)
 - **"En İyi Devamı Göster"** ve **"Cezalandırmayı Göster"** animasyonlu PV oynatma
 - **Çoklu Maç & Son 30 Maç Gelişim Raporu**:
   - Checkbox ile **2–30 maç seçme** veya aktif filtreye göre **Son 30 maçı** tek tıkla tarama
   - SQLite önbelleği sayesinde daha önce analiz edilmiş maçlar anında (`0 sn`) gelir; canlı ilerleme ve iptal desteği
-  - Doğruluk trendi grafiği (noktaya tıklayınca o maç açılır), Beyaz/Siyah, Açılış/Orta Oyun/Oyun Sonu faz performansı, açılış karnesi, tekrar eden taktik hata profili, kaçırılan mat dağılımı ve 4 haftalık kişisel çalışma programı
+  - **Medyan & Ortalama Doğruluk Trendi** (noktaya tıklayınca o maç açılır; hover'da rakip Elo, sonuç, doğruluk ve `??` sayısı)
+  - **Dinamik Zaman Yönetimi & Dürtüsel Hata Analizi** (`[%clk]` ve `TimeControl` verisiyle oyun hızına göre uyarlanan zaman sıkışması ve dürtüsel hata eşikleri, `increment` desteği ve ortalama hamle süresi)
+  - **Kazanç Dönüştürme (`+3.0`), Direnç (`-3.0`), İlk Kritik Hata Ortalaması & Sonlanma Dağılımı** (`Mat / Terk / Süre / Berabere`)
+  - **Renk Bazlı & Faz Bazlı Performans** (`<50` hamle olan fazlarda **`Düşük örneklem`** uyarısı; otomatik yorumlarda hariç tutulur)
+  - **Renk Ayrım Kareli Açılış Karnesi**, tekrar eden taktik hata profili, kaçırılan mat dağılımı, **Win% kaybı ağırlıklı en öğretici 8 kırılma anı** (saat & oyun fazı rozetli) ve 4 haftalık kişisel çalışma programı
+  - **Detaylı Analiz Edilen Maçlar Listesi (UI & PDF 3 sütunlu grid)**: Her kartta **oynanan renk**, **toplam hamle sayısı**, **`WIN/LOSS/DRAW`**, **bitiş materyal puan farkı (`+/- puan`)**, **ECO + açılış adı**, doğruluk `%`, `??` sayısı, tarih ve zaman kontrolü *(eski önbellek raporları otomatik doldurulur)*
 - **Gemini Koç** (`GEMINI_MODEL=gemini-4-helium`, `GEMINI_FALLBACK_MODEL=gemini-4-neon`, `GEMINI_THINKING_LEVEL=low` varsayılan) ile maç özeti, kritik hamle yorumları ve hamleye özel soru-cevap (API anahtarı yoksa otomatik kural tabanlı taktik motoruna düşer)
-- **Kişiye Özel Resimli PDF Raporları**: Hem tekil maçta Beyaz/Siyah için ayrı koç PDF'i hem çoklu maç için vektörel SVG trend grafiği & tahta diyagramlı A4 Gelişim PDF'i
+- **Kişiye Özel Resimli PDF Raporları**:
+  - Tekil maçta Beyaz/Siyah için ayrı koç PDF'i (saat & oyun fazı bağlamı ve kesikli rakip cevap oklarıyla)
+  - Çoklu maçta vurgulu `✦ GEMINI` genel değerlendirme rozeti, ortalama/medyan trend grafiği, zaman yönetimi, dönüştürme/direnç, renk ayrımlı açılış karnesi, 4 haftalık plan, vektörel SVG tahta diyagramları ve son sayfada **Analiz Edilen Maçlar** grid'i
+  - Yeniden analizde eski PDF'leri otomatik geçersiz kılan sürümlü SQLite PDF önbelleği
 - **SQLite Önbellek** ve geçmiş penceresinde **Tekil Maçlar / Gelişim Raporları** sekmeleri

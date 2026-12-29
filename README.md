@@ -33,23 +33,30 @@ A Chess.com-style **Game Review & Multi-Game Coaching Studio** built with a hybr
   - Built-in **3,865-position ECO Opening Book** (from Lichess CC0 `chess-openings`)
 - **Interactive Game Review UI**:
   - Vertical **Eval Bar** (including forced mate `#N`) and clickable **Evaluation Graph**
-  - On-board corner **classification badges**, played mistake arrows, and green best-move arrows
+  - On-board corner **classification badges**, played mistake arrows, green best-move arrows, and **dashed purple opponent punishment arrows** on mistakes/blunders
   - **Watch Review** auto-playback with *Pause on key moments*, playback speed selector, Web Audio move/blunder/brilliant sound effects, and keyboard shortcuts (`←`, `→`, `Space`, `F`)
   - Animated **"Show Best Line"** and **"Show Punishment"** PV playback right on the board
 - **Multi-Game & Last-30 Progress Analysis**:
   - Checkbox-select **2–30 specific games** or run **Last 30 games** filtered by time control
   - Cached queue: already-analyzed games load instantly from SQLite (`0s`) while new games stream live progress with cancel support and cache-hit counter
-  - Deterministic Python aggregation: chronological **accuracy trend & delta**, **White vs Black**, **time control**, **Opening / Middlegame / Endgame** phase stats, **opening scorecard**, **recurring tactical weakness profile**, **missed mate breakdown**, and the **8 most instructive moments** across the batch
-  - Interactive **Batch Report Dashboard** where clicking any trend dot or key moment jumps straight into that game's interactive review
+  - Deterministic Python aggregation:
+    - Chronological **accuracy trend, delta & median accuracy** (outlier-resistant) with rich hover tooltips (opponent Elo, outcome, accuracy, blunders)
+    - **Dynamic Time Management & Impulsive Error Analysis** from PGN `[%clk]` and `TimeControl` (time trouble threshold scaled to game speed; impulsive blunders `<5s` Rapid / `<3s` Blitz / `<1.5s` Bullet with increment support)
+    - **Conversion (`+3.0`), Resilience (`-3.0`), Average First Blunder Move & Termination Breakdown** (Checkmate / Resignation / Timeout / Draw)
+    - **White vs Black**, **time control**, and **Opening / Middlegame / Endgame** phase stats with **low-sample warnings (`<50` moves)**
+    - **Opening scorecard split by color** (White/Black square indicators)
+    - **Recurring tactical weakness profile**, **missed mate breakdown**, and the **Win%-weighted 8 most instructive moments** (with clock time & game phase context)
+  - **Enriched Analyzed Games List (UI & PDF)**: Each game card shows **color played**, **move count**, **WIN/LOSS/DRAW**, **final material balance (`+/- pts`)**, **ECO & opening name**, accuracy %, blunders, date, and time class (automatically backfilled for older cached reports)
+  - Interactive **Batch Report Dashboard** where clicking any trend dot, key moment, or game card jumps straight into that game's interactive review
 - **Gemini AI Coach (with Automatic Fallback)**:
   - Uses the official `google-genai` Interactions API with strict JSON structured output grounded **only** in verified Stockfish data and detected tactics
   - Configurable `GEMINI_MODEL` (`gemini-4-helium` default), `GEMINI_FALLBACK_MODEL` (`gemini-4-neon`), and `GEMINI_THINKING_LEVEL` (`low` default, `medium`, `high`, `xhigh`)
   - Fast timeout (`20s`), single-attempt retry, and graceful fallback to deterministic rule-based coaching if `GEMINI_API_KEY` is unset or unavailable
   - Interactive move-level Q&A directly inside the Coach Card
 - **Illustrated A4 PDF Reports (Single-Game & Multi-Game)**:
-  - Per-player coaching PDF buttons for **White** and **Black** on the single-game Summary panel
-  - **Progress PDF Report** button on the Multi-Game dashboard (with accuracy trend SVG, opening/phase tables, 4-week study plan, and vector SVG board diagrams)
-  - Cached in SQLite for instant re-downloads
+  - Per-player coaching PDF buttons for **White** and **Black** on the single-game Summary panel (with clock & game phase context and dashed opponent reply arrows)
+  - **Progress PDF Report** button on the Multi-Game dashboard (highlighted `✦ GEMINI` summary badge, average & median trend SVG, dynamic time management, conversion/resilience, color-split opening scorecard, 4-week study plan, vector SVG board diagrams with dashed reply arrows, and a 3-column **Analyzed Games** grid)
+  - Versioned SQLite PDF cache that automatically invalidates stale PDFs whenever a report is re-analyzed
 - **Bilingual (EN / TR)**:
   - Default language is controlled by the backend via `DEFAULT_LANG` (`tr` or `en`) and exposed through `/api/config`
   - Instant runtime language switching from the top bar
